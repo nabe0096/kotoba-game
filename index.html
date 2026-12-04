@@ -39,6 +39,11 @@
   label.nm{font-size:16px;margin:12px 0 0;text-shadow:0 2px 0 #000}
   #name{font:inherit;font-size:18px;padding:6px 12px;border:3px solid #000;border-radius:10px;width:210px;text-align:center}
   .note{font-size:13px;margin-top:14px;line-height:1.8;background:rgba(0,0,0,.45);padding:8px 14px;border-radius:10px}
+  .tabs{display:flex;gap:8px;justify-content:center;margin:8px 0}
+  .tab{font:inherit;font-weight:800;font-size:15px;padding:6px 14px;border:3px solid #000;border-radius:12px;background:#3a2a6b;color:#fff;cursor:pointer}
+  .tab.on{background:var(--gold);color:#1b1430}
+  .tblwrap{max-height:300px;overflow:auto}
+  #pubMsg{font-weight:800;margin-left:8px}
   .panel{background:var(--panel);border:4px solid #000;border-radius:18px;padding:20px 26px;max-width:780px;width:100%}
   table{border-collapse:collapse;width:100%;font-size:15px}
   th,td{padding:5px 8px;border-bottom:1px solid rgba(255,255,255,.15)}
@@ -83,7 +88,8 @@
 
   <div class="ov" id="ovRank"><div class="panel">
     <div class="big" style="font-size:32px">ハイスコア</div>
-    <table id="rankTbl"></table>
+    <div class="tabs"><button class="tab on" data-tab="me">この パソコン</button><button class="tab" data-tab="all">みんな（れきだい）</button><button class="tab" data-tab="week">みんな（こんしゅう）</button></div>
+    <div class="tblwrap"><table id="rankTbl"></table></div>
     <div class="row" style="margin-top:14px"><button class="btn s" data-back>もどる</button></div>
   </div></div>
 
@@ -108,6 +114,8 @@
       <div class="stat"><b id="resCombo">0</b><span>さいだいコンボ</span></div>
       <div class="stat"><b id="resWeapon">-</b><span>さいごの ぶき</span></div>
     </div>
+    <div class="row" id="pubRow"><button class="btn s" id="bPub">🏆 みんなの ランキングに のせる</button><span id="pubMsg"></span></div>
+    <p class="note" style="margin:2px 0 8px">なまえと スコアが だれでも 見られるよ。ほんとうの なまえは いれないでね。</p>
     <div class="row"><button class="btn" id="bAgain">もういちど（Enter）</button><button class="btn s" id="bToTitle">タイトルへ</button></div>
   </div></div>
 
@@ -2248,9 +2256,39 @@ function endGame(clear){
   $('resRank').textContent = rank === 0 ? '🏆 じこベスト！' : rank > 0 ? `（${rank+1}位）` : '';
   $('resAcc').textContent = rec.acc + '%'; $('resKpm').textContent = rec.kpm;
   $('resCombo').textContent = rec.combo; $('resWeapon').textContent = rec.weapon;
-  lastRecId = rec.id; show('ovResult');
+  lastRecId = rec.id; lastRec = Object.assign({}, rec, { playSec: Math.round(G.playTime) }); pubDone = false;
+  $('bPub').disabled = false; $('bPub').style.display = rec.score > 0 ? '' : 'none'; $('pubMsg').textContent = '';
+  show('ovResult');
 }
 function esc(s){ return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+const RANK_API = 'https://kotoba-rank.jamaican0906.workers.dev/api';
+let lastRec = null, pubDone = false, rankTab = 'me';
+async function publishScore(){
+  if (!lastRec || pubDone) return;
+  $('bPub').disabled = true; $('pubMsg').textContent = 'おくっています…';
+  try {
+    const r = await fetch(RANK_API + '/score', { method:'POST', headers:{ 'Content-Type':'application/json' },
+      body: JSON.stringify({ name:lastRec.name, score:lastRec.score, stage:lastRec.stage, clear:lastRec.clear, acc:lastRec.acc, kpm:lastRec.kpm, combo:lastRec.combo, weapon:lastRec.weapon, playSec:lastRec.playSec }) });
+    const j = await r.json();
+    if (j.ok) { pubDone = true; SFX.chest(); $('pubMsg').textContent = `のせたよ！ みんなの ${j.rank}い`; $('bPub').style.display = 'none'; }
+    else { $('pubMsg').textContent = j.msg || 'のせられませんでした'; $('bPub').disabled = false; }
+  } catch (e) { $('pubMsg').textContent = 'つながりませんでした。あとで もういちど'; $('bPub').disabled = false; }
+}
+async function renderRankAll(kind){
+  const t = $('rankTbl'); t.innerHTML = '<tr><td style="padding:24px">よみこみちゅう…</td></tr>';
+  try {
+    const j = await fetch(RANK_API + '/top').then(r => r.json());
+    if (rankTab !== kind) return;
+    const list = j[kind] || [];
+    if (!list.length) { t.innerHTML = `<tr><td style="padding:24px">${kind === 'week' ? 'こんしゅうの' : 'まだ'} きろくが ないよ。いちばんのりを ねらおう！</td></tr>`; return; }
+    t.innerHTML = '<tr><th>じゅんい</th><th>なまえ</th><th>スコア</th><th>せいかくさ</th><th>1分</th><th>コンボ</th><th>ぶき</th><th>ステージ</th><th>ひづけ</th></tr>' +
+      list.map((r,i) => `<tr><td>${i < 3 ? ['🥇','🥈','🥉'][i] : i+1}</td><td>${esc(r.name)}</td><td><b>${Number(r.score).toLocaleString()}</b>${r.clear?' ★':''}</td><td>${esc(r.acc)}%</td><td>${esc(r.kpm)}</td><td>${esc(r.combo)}</td><td>${esc(r.weapon)}</td><td>${esc(r.stage)}</td><td>${esc(r.date)}</td></tr>`).join('');
+  } catch (e) { if (rankTab === kind) t.innerHTML = '<tr><td style="padding:24px">つながりませんでした。インターネットに つながっているか 見てね</td></tr>'; }
+}
+function setRankTab(kind){
+  rankTab = kind; document.querySelectorAll('.tab').forEach(b => b.classList.toggle('on', b.dataset.tab === kind));
+  if (kind === 'me') renderRank(); else renderRankAll(kind);
+}
 function renderRank(){
   const list = store.get('kotoba_scores_v1', []), t = $('rankTbl');
   if (!list.length) { t.innerHTML = '<tr><td style="padding:24px">まだ きろくが ないよ。あそんでみよう！</td></tr>'; return; }
@@ -2276,7 +2314,9 @@ function renderBook(){
 }
 
 $('bStart').onclick = startGame;
-$('bRank').onclick = () => { Snd.init(); SFX.ui(); renderRank(); show('ovRank'); };
+$('bRank').onclick = () => { Snd.init(); SFX.ui(); setRankTab('me'); show('ovRank'); };
+document.querySelectorAll('.tab').forEach(b => b.onclick = () => { SFX.ui(); setRankTab(b.dataset.tab); });
+$('bPub').onclick = () => { Snd.init(); publishScore(); };
 $('bBook').onclick = () => { Snd.init(); SFX.ui(); renderBook(); show('ovBook'); };
 document.querySelectorAll('[data-back]').forEach(b => b.onclick = () => { SFX.ui(); show('ovTitle'); });
 $('bResume').onclick = resume;
