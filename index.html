@@ -629,6 +629,9 @@ function spawnEnemy(){
     if (e && kind === 'penguin') e.slid = true;
     return;
   }
+  if (k >= 3 && Math.random() < .06 && G.t - (G.rareT || -99) > 20) { // たまに 出る レアてき「なべのだいどころ。」
+    const e = addEnemy('slime', 'なべのだいどころ。'); if (e) { e.rare = true; G.rareT = G.t; SFX.coin(); G.floats.push({ text:'レアてき が きた！', x:W - 140, y:GROUND - 150, vy:-30, life:1.4, max:1.4, size:22, color:'#ffd23f' }); return; }
+  }
   const kind = pickKind(k);
   if (kind === 'knight') {
     const e = addEnemy('knight', pickWord(WORDS[G.stage > 0 ? 2 : 1])); if (!e) return;
@@ -831,6 +834,8 @@ function killEnemy(e){
     G.banner = { text:msg, t:1.3, small:true };
     return;
   }
+  if (e.rare) { G.score += 1000; G.gauge = Math.min(100, G.gauge + 30); SFX.chest(); burst(e.x, e.y - 30, '#ffd23f', 30, 320, 5);
+    G.floats.push({ text:'レア！ +1000', x:e.x, y:e.y - 110, vy:-50, life:1.3, max:1.3, size:30, color:'#ffd23f' }); }
   G.kills++; G.sk++;
   const pts = 50 + e.word.units.length * 20 + G.combo * 2;
   G.score += pts;
@@ -1167,7 +1172,7 @@ function draw(){
     for (const e of G.enemies) drawEnemy(e);
     if (G.boss) drawBoss(G.boss);
     drawParts();
-    for (const e of G.enemies) if (!e.dead && !(e.down > 0)) { const a = wordAnchor(e); drawWordBox(a.x, a.y, e.word, G.target === e, e.kind === 'coin' || e.kind === 'rock' ? 22 : 26, e.shakeT, false, e.fade, e.shield ? 'たて' : e.kind === 'chest' ? 'たから' : ''); }
+    for (const e of G.enemies) if (!e.dead && !(e.down > 0)) { const a = wordAnchor(e); drawWordBox(a.x, a.y, e.word, G.target === e, e.kind === 'coin' || e.kind === 'rock' ? 22 : 26, e.shakeT, false, e.fade, e.shield ? 'たて' : e.kind === 'chest' ? 'たから' : e.rare ? 'レア' : ''); }
     if (G.boss && !G.boss.dying && G.boss.x <= G.boss.tx + 4) drawBossUI(G.boss);
     drawFloats();
     if (G.blizzard > 0) { // ふぶき
@@ -1504,7 +1509,9 @@ function drawEnemy(e){
   if (e.kind === 'slime' || e.kind === 'bigslime') {
     if (e.kind === 'bigslime') ctx.scale(1.5, 1.5);
     const sq = Math.sin(e.t * 8) * 3;
-    ctx.fillStyle = fl ? '#fff' : (e.kind === 'bigslime' ? '#4fa9ff' : '#58d26b');
+    ctx.fillStyle = fl ? '#fff' : e.rare ? '#ffd23f' : (e.kind === 'bigslime' ? '#4fa9ff' : '#58d26b');
+    if (e.rare) { ctx.save(); ctx.shadowColor = '#fff3a0'; ctx.shadowBlur = 18 + Math.sin(e.t*6)*8; ctx.beginPath(); ctx.arc(0, -24, 30, 0, Math.PI*2); ctx.fill(); ctx.restore();
+      ctx.fillStyle = '#fff'; for (let i = 0; i < 3; i++) { const a = e.t*3 + i*2.1; starPath(ctx, Math.cos(a)*38, -26 + Math.sin(a)*22, 6, 2.5); ctx.fill(); } ctx.fillStyle = fl ? '#fff' : '#ffd23f'; }
     ctx.beginPath(); ctx.moveTo(-28 - sq, 0); ctx.quadraticCurveTo(-30, -44 + sq, 0, -48 + sq); ctx.quadraticCurveTo(30, -44 + sq, 28 + sq, 0); ctx.closePath(); ctx.fill(); ctx.stroke();
     ctx.fillStyle = 'rgba(255,255,255,.6)'; ctx.beginPath(); ctx.ellipse(-10, -34, 6, 4, -.5, 0, Math.PI*2); ctx.fill();
     eyes(-10, -24, 9);
