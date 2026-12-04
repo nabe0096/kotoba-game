@@ -748,9 +748,13 @@ function checkLevel(){
   }
 }
 function levelUp(lv){
-  G.lv = lv; G.hp = Math.min(G.maxHp, G.hp + 1);
+  G.lv = lv;
+  const mx = Math.min(10, 5 + Math.floor((lv - 1) / 4)); // Lv5・9・13・17・21 で ハートが 1つ ふえる（さいだい 10）
+  const up = mx > G.maxHp; G.maxHp = Math.max(G.maxHp, mx);
+  G.hp = Math.min(G.maxHp, G.hp + (up ? 2 : 1));
   SFX.levelup();
-  G.banner = { text:'レベルアップ！', sub:`Lv ${lv}　たいりょくが 1 かいふく`, t:1.6 };
+  G.banner = { text:'レベルアップ！', sub: up ? `Lv ${lv}　ハートが 1つ ふえた！` : `Lv ${lv}　たいりょくが 1 かいふく`, t:1.6 };
+  if (up) { G.heartPop = .8; G.floats.push({ text:'ハート +1', x:24 + (G.maxHp - 1)*30, y:56, vy:-20, life:1.2, max:1.2, size:18, color:'#ff8a9a' }); }
   let best = G.weapon;
   for (const l in WEAPON_AT) if (lv >= +l && WEAPON_AT[l] > best) best = WEAPON_AT[l];
   if (best > G.weapon) { const g = G; setTimeout(() => { if (G === g && best > G.weapon) giveWeapon(best); }, 600); }
@@ -839,6 +843,7 @@ function update(dt){
   }
   G.playTime += dt;
   G.swing = Math.max(0, G.swing - dt * 6);
+  if (G.heartPop > 0) G.heartPop = Math.max(0, G.heartPop - dt);
   G.heroHurt = Math.max(0, G.heroHurt - dt);
   if (G.phase === 'walk' || G.phase === 'trans' || (G.boss && G.boss.x > G.boss.tx + 4)) G.scroll += 90 * sdt;
   if (G.dark > 0) G.dark = Math.max(0, G.dark - sdt);
@@ -1683,7 +1688,9 @@ function heart(x, y, on){
 }
 function drawHUD(){
   ctx.save();
-  for (let i = 0; i < G.maxHp; i++) heart(24 + i*30, 26, i < G.hp);
+  for (let i = 0; i < G.maxHp; i++) { const pop = G.heartPop > 0 && i === G.maxHp - 1;
+    if (pop) { ctx.save(); const k = 1 + Math.sin(G.heartPop / .8 * Math.PI) * .6; ctx.translate(24 + i*30, 26); ctx.scale(k, k); ctx.translate(-(24 + i*30), -26); }
+    heart(24 + i*30, 26, i < G.hp); if (pop) ctx.restore(); }
   ctx.textAlign = 'left'; ctx.font = `800 18px ${FONT}`;
   outline(`Lv ${G.lv}`, 14, 66, '#fff');
   const ex = (G.kills % LV_STEP) / LV_STEP;
