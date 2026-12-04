@@ -1,0 +1,1385 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="robots" content="noindex,nofollow">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ことばの剣</title>
+<meta name="description" content="キーボードで ことばを打って、まものを たおして進む タイピングRPG。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@500;800&display=swap" rel="stylesheet">
+<style>
+  :root{ --ink:#1b1430; --cream:#fff8e6; --gold:#ffd23f; --red:#ff4d5e; --panel:rgba(20,14,40,.9); }
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%;background:#120c24;color:var(--cream);
+    font-family:'M PLUS Rounded 1c','Hiragino Maru Gothic ProN','Hiragino Sans',sans-serif;overflow:hidden}
+  #wrap{position:fixed;inset:0;display:flex;align-items:center;justify-content:center}
+  #stage{position:relative;width:960px;height:540px;flex:none;transform-origin:center center}
+  #cv{display:block;width:960px;height:540px;border-radius:14px;box-shadow:0 0 0 4px #000,0 20px 60px rgba(0,0,0,.6)}
+  .ov{position:absolute;inset:0;display:none;align-items:center;justify-content:center;flex-direction:column;
+    border-radius:14px;background:rgba(12,8,28,.72);text-align:center;padding:20px}
+  .ov.show{display:flex}
+  #ovTitle{background:linear-gradient(rgba(12,8,28,.25),rgba(12,8,28,.6))}
+  h1{font-size:72px;margin:0 0 4px;letter-spacing:.06em;color:var(--gold);text-shadow:0 5px 0 #b3471b,0 10px 0 #000}
+  .sub{font-size:20px;margin:0 0 22px;text-shadow:0 2px 0 #000}
+  .btn{font:inherit;font-weight:800;font-size:22px;padding:12px 28px;margin:6px;border:4px solid #000;border-radius:14px;
+    background:var(--gold);color:var(--ink);cursor:pointer;box-shadow:0 6px 0 #000;transition:transform .06s}
+  .btn:hover{transform:translateY(-2px)}
+  .btn:active{transform:translateY(4px);box-shadow:0 2px 0 #000}
+  .btn.s{font-size:17px;padding:8px 18px;background:#fff}
+  .row{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;align-items:center}
+  label.nm{font-size:16px;margin:12px 0 0;text-shadow:0 2px 0 #000}
+  #name{font:inherit;font-size:18px;padding:6px 12px;border:3px solid #000;border-radius:10px;width:210px;text-align:center}
+  .note{font-size:13px;margin-top:14px;line-height:1.8;background:rgba(0,0,0,.45);padding:8px 14px;border-radius:10px}
+  .panel{background:var(--panel);border:4px solid #000;border-radius:18px;padding:20px 26px;max-width:780px;width:100%}
+  table{border-collapse:collapse;width:100%;font-size:15px}
+  th,td{padding:5px 8px;border-bottom:1px solid rgba(255,255,255,.15)}
+  th{color:var(--gold);font-size:13px}
+  tr.me td{background:rgba(255,210,63,.2)}
+  .big{font-size:44px;color:var(--gold);margin:4px 0;text-shadow:0 4px 0 #000}
+  .stats{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:14px 0}
+  .stat{background:rgba(255,255,255,.08);border-radius:12px;padding:8px}
+  .stat b{display:block;font-size:24px;color:#fff}
+  .stat span{font-size:12px;opacity:.85}
+  .book{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin:12px 0}
+  .wcard{background:rgba(255,255,255,.07);border:3px solid #000;border-radius:14px;padding:10px;cursor:pointer}
+  .wcard:hover{background:rgba(255,210,63,.15)}
+  .wcard.lock{cursor:default;opacity:.6}
+  .wcard canvas{width:100%;height:auto;border-radius:8px;background:#0b0718;display:block}
+  .wcard b{display:block;margin-top:6px;font-size:17px}
+  .wcard small{opacity:.85;font-size:12px}
+  #vol{position:absolute;right:14px;bottom:12px;display:flex;gap:6px;align-items:center;z-index:5;
+    background:rgba(0,0,0,.45);padding:4px 10px;border-radius:20px;font-size:13px}
+  #vol input{width:90px}
+  #vol button{background:none;border:0;color:#fff;font-size:18px;cursor:pointer}
+  #toast{position:absolute;left:50%;top:70px;transform:translateX(-50%);background:var(--red);color:#fff;
+    padding:10px 18px;border:3px solid #000;border-radius:12px;font-weight:800;display:none;z-index:6;white-space:nowrap}
+</style>
+</head>
+<body>
+<div id="wrap"><div id="stage">
+  <canvas id="cv" width="960" height="540"></canvas>
+
+  <div class="ov show" id="ovTitle">
+    <h1>ことばの剣</h1>
+    <p class="sub">ことばを打って、まものを たおそう！</p>
+    <div class="row"><button class="btn" id="bStart">はじめる（Enter）</button></div>
+    <div class="row" style="margin-top:8px">
+      <button class="btn s" id="bRank">ハイスコア</button>
+      <button class="btn s" id="bBook">ぶきずかん</button>
+    </div>
+    <label class="nm">なまえ：<input id="name" maxlength="10" placeholder="ニックネーム"></label>
+    <p class="note">日本語入力はオフにしてね（キーボードの「英数」キー）。<br>
+      ひっさつわざは スペースキー。１回も まちがえずに 打てたら はつどう！　Esc で いちじていし。</p>
+  </div>
+
+  <div class="ov" id="ovRank"><div class="panel">
+    <div class="big" style="font-size:32px">ハイスコア</div>
+    <table id="rankTbl"></table>
+    <div class="row" style="margin-top:14px"><button class="btn s" data-back>もどる</button></div>
+  </div></div>
+
+  <div class="ov" id="ovBook"><div class="panel">
+    <div class="big" style="font-size:32px">ぶきずかん</div>
+    <p style="margin:0;font-size:14px">手に入れた ぶきを おすと、ためし斬りの音が きけるよ。</p>
+    <div class="book" id="bookGrid"></div>
+    <div class="row"><button class="btn s" data-back>もどる</button></div>
+  </div></div>
+
+  <div class="ov" id="ovPause"><div class="panel">
+    <div class="big">いちじていし</div>
+    <div class="row"><button class="btn" id="bResume">つづける（Esc）</button><button class="btn s" id="bQuit">やめる</button></div>
+  </div></div>
+
+  <div class="ov" id="ovResult"><div class="panel">
+    <div class="big" id="resTitle">ゲームオーバー</div>
+    <div style="font-size:20px">スコア <b id="resScore" style="font-size:40px;color:#fff">0</b> <span id="resRank"></span></div>
+    <div class="stats">
+      <div class="stat"><b id="resAcc">0%</b><span>せいかくさ</span></div>
+      <div class="stat"><b id="resKpm">0</b><span>1分に打った数</span></div>
+      <div class="stat"><b id="resCombo">0</b><span>さいだいコンボ</span></div>
+      <div class="stat"><b id="resWeapon">-</b><span>さいごの ぶき</span></div>
+    </div>
+    <div class="row"><button class="btn" id="bAgain">もういちど（Enter）</button><button class="btn s" id="bToTitle">タイトルへ</button></div>
+  </div></div>
+
+  <div id="toast"></div>
+  <div id="vol"><button id="bMute" title="音">🔊</button><input id="volRange" type="range" min="0" max="1" step="0.05" value="0.7" aria-label="音量"></div>
+</div></div>
+
+<script>
+'use strict';
+/* =========================================================
+   ことばの剣 — タイピングRPG（試作：ステージ1）
+   ========================================================= */
+const W = 960, H = 540, GROUND = 448, HERO_X = 150;
+const cv = document.getElementById('cv');
+const ctx = cv.getContext('2d');
+const FONT = "'M PLUS Rounded 1c','Hiragino Maru Gothic ProN','Hiragino Sans',sans-serif";
+const MONO = "ui-monospace,Menlo,Consolas,monospace";
+(function setupDPR(){
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  cv.width = W * dpr; cv.height = H * dpr; ctx.setTransform(dpr,0,0,dpr,0,0);
+})();
+function fit(){
+  const s = Math.min(window.innerWidth / (W + 24), window.innerHeight / (H + 24));
+  document.getElementById('stage').style.transform = `scale(${s})`;
+}
+window.addEventListener('resize', fit); fit();
+
+/* ---------- 保存（このパソコンのブラウザの中） ---------- */
+const store = {
+  get(k, d){ try{ const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; }catch(e){ return d; } },
+  set(k, v){ try{ localStorage.setItem(k, JSON.stringify(v)); }catch(e){} }
+};
+
+/* =========================================================
+   ローマ字の判定（shi/si, chi/ti, n/nn, っ の重ね打ち など）
+   ========================================================= */
+const K = {
+  'あ':'a','い':'i','う':'u|wu','え':'e','お':'o',
+  'か':'ka|ca','き':'ki','く':'ku|cu|qu','け':'ke','こ':'ko|co',
+  'さ':'sa','し':'shi|si|ci','す':'su','せ':'se|ce','そ':'so',
+  'た':'ta','ち':'chi|ti','つ':'tsu|tu','て':'te','と':'to',
+  'な':'na','に':'ni','ぬ':'nu','ね':'ne','の':'no',
+  'は':'ha','ひ':'hi','ふ':'fu|hu','へ':'he','ほ':'ho',
+  'ま':'ma','み':'mi','む':'mu','め':'me','も':'mo',
+  'や':'ya','ゆ':'yu','よ':'yo',
+  'ら':'ra','り':'ri','る':'ru','れ':'re','ろ':'ro',
+  'わ':'wa','を':'wo',
+  'が':'ga','ぎ':'gi','ぐ':'gu','げ':'ge','ご':'go',
+  'ざ':'za','じ':'ji|zi','ず':'zu','ぜ':'ze','ぞ':'zo',
+  'だ':'da','ぢ':'di','づ':'du','で':'de','ど':'do',
+  'ば':'ba','び':'bi','ぶ':'bu','べ':'be','ぼ':'bo',
+  'ぱ':'pa','ぴ':'pi','ぷ':'pu','ぺ':'pe','ぽ':'po',
+  'ぁ':'xa|la','ぃ':'xi|li','ぅ':'xu|lu','ぇ':'xe|le','ぉ':'xo|lo',
+  'ゃ':'xya|lya','ゅ':'xyu|lyu','ょ':'xyo|lyo','っ':'xtu|ltu|xtsu|ltsu',
+  'ん':'nn|xn','ー':'-','、':',','。':'.','！':'!','？':'?'
+};
+const C = {};
+(function buildCombos(){
+  const yv = {'ゃ':'a','ゅ':'u','ょ':'o'};
+  const rows = [['き',['ky']],['ぎ',['gy']],['に',['ny']],['ひ',['hy']],['び',['by']],['ぴ',['py']],['み',['my']],['り',['ry']],
+    ['し',['sh','sy']],['ち',['ch','cy','ty']],['じ',['j','jy','zy']]];
+  for (const [k, pres] of rows) for (const s in yv) C[k+s] = pres.map(p => p + yv[s]);
+  C['しぇ']=['she','sye']; C['ちぇ']=['che','tye','cye']; C['じぇ']=['je','jye','zye'];
+  C['ふぁ']=['fa']; C['ふぃ']=['fi']; C['ふぇ']=['fe']; C['ふぉ']=['fo'];
+  C['てぃ']=['thi']; C['でぃ']=['dhi']; C['うぃ']=['wi']; C['うぇ']=['we'];
+  for (const key in C) { // 「き」+「ゃ」のように分けて打つ打ち方も受け付ける
+    const a = K[key[0]].split('|'), b = K[key[1]].split('|');
+    for (const x of a) for (const y of b) if (!C[key].includes(x+y)) C[key].push(x+y);
+  }
+})();
+
+function parseWord(text){
+  const units = [];
+  for (let i = 0; i < text.length;) {
+    const c = text[i];
+    if (c === ' ' || c === '　') { units.push({kana:' ', space:true, opts:['']}); i++; continue; }
+    const two = text.substr(i, 2);
+    if (C[two]) { units.push({kana:two, opts:C[two].slice()}); i += 2; continue; }
+    units.push({kana:c, opts: K[c] ? K[c].split('|') : [c]}); i++;
+  }
+  const out = []; // 「っ」は次の文字とまとめる（kka も xtuka もOK）
+  for (let i = 0; i < units.length; i++) {
+    const u = units[i], n = units[i+1];
+    if (u.kana === 'っ' && n && !n.space && n.kana !== 'っ' && n.kana !== 'ん') {
+      const opts = [];
+      for (const o of n.opts) if (/^[bcdfghjklmpqrstvwxyz]/.test(o)) opts.push(o[0] + o);
+      for (const x of u.opts) for (const o of n.opts) opts.push(x + o);
+      out.push({kana:'っ'+n.kana, opts:[...new Set(opts)]}); i++;
+    } else out.push(u);
+  }
+  for (let i = 0; i < out.length; i++) { // 「ん」は次が子音なら n １回でもOK
+    const u = out[i], n = out[i+1];
+    if (u.kana === 'ん' && n && !n.space && n.opts.every(o => !/^[aiueony']/.test(o))) u.opts = ['n', ...u.opts];
+  }
+  return { text, units:out, idx:0, buf:'', typed:0 };
+}
+function skipSpaces(w){ while (w.idx < w.units.length && w.units[w.idx].space) w.idx++; }
+function wordDone(w){ skipSpaces(w); return w.idx >= w.units.length; }
+function canStart(w, key){
+  skipSpaces(w); const u = w.units[w.idx]; if (!u) return false;
+  return u.opts.some(o => o.startsWith(w.buf + key));
+}
+/* 1キーの判定： 'ok' | 'unit' | 'done' | 'miss' */
+function feedKey(w, key){
+  skipSpaces(w);
+  const u = w.units[w.idx]; if (!u) return 'miss';
+  const nb = w.buf + key;
+  if (u.opts.some(o => o.startsWith(nb))) {
+    w.buf = nb; w.typed++;
+    if (u.opts.includes(nb) && !u.opts.some(o => o !== nb && o.startsWith(nb))) {
+      w.idx++; w.buf = ''; return wordDone(w) ? 'done' : 'unit';
+    }
+    return 'ok';
+  }
+  // 「n」だけで「ん」を終わらせて、次の文字に進むとき
+  if (w.buf && u.opts.includes(w.buf)) {
+    const save = {idx:w.idx, buf:w.buf};
+    w.idx++; w.buf = ''; skipSpaces(w);
+    const n = w.units[w.idx];
+    if (n && n.opts.some(o => o.startsWith(key))) return feedKey(w, key) === 'done' ? 'done' : 'unit';
+    w.idx = save.idx; w.buf = save.buf;
+  }
+  return 'miss';
+}
+function guideOf(u, buf){ return u.opts.find(o => o.startsWith(buf)) || u.opts[0]; }
+
+/* =========================================================
+   音（すべてブラウザの中で作る・音源ファイルなし）
+   ========================================================= */
+const Snd = (() => {
+  let ac = null, master = null, noiseBuf = null;
+  let vol = store.get('kotoba_vol', 0.7), muted = store.get('kotoba_muted', false);
+  function init(){
+    if (ac) { if (ac.state === 'suspended') ac.resume(); return; }
+    try {
+      ac = new (window.AudioContext || window.webkitAudioContext)();
+      const comp = ac.createDynamicsCompressor(); comp.threshold.value = -10; comp.connect(ac.destination);
+      master = ac.createGain(); master.connect(comp); apply();
+      noiseBuf = ac.createBuffer(1, ac.sampleRate, ac.sampleRate);
+      const d = noiseBuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random()*2-1;
+    } catch(e) { ac = null; }
+  }
+  function apply(){ if (master) master.gain.value = muted ? 0 : vol * 0.9; }
+  function setVol(v){ vol = v; store.set('kotoba_vol', v); apply(); }
+  function toggleMute(){ muted = !muted; store.set('kotoba_muted', muted); apply(); return muted; }
+  function tone(o){
+    if (!ac) return; const t = ac.currentTime + (o.when||0);
+    const osc = ac.createOscillator(), g = ac.createGain();
+    osc.type = o.type || 'sine'; osc.frequency.setValueAtTime(o.f, t);
+    if (o.f2) osc.frequency.exponentialRampToValueAtTime(Math.max(20,o.f2), t + o.dur);
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(o.g||0.3, t + (o.a||0.003));
+    g.gain.exponentialRampToValueAtTime(0.0001, t + o.dur);
+    osc.connect(g); g.connect(master); osc.start(t); osc.stop(t + o.dur + 0.02);
+  }
+  function noise(o){
+    if (!ac) return; const t = ac.currentTime + (o.when||0);
+    const src = ac.createBufferSource(); src.buffer = noiseBuf; src.loop = true;
+    const fl = ac.createBiquadFilter(); fl.type = o.ft || 'bandpass'; fl.Q.value = o.q || 1;
+    fl.frequency.setValueAtTime(o.f || 1000, t);
+    if (o.f2) fl.frequency.exponentialRampToValueAtTime(o.f2, t + o.dur);
+    const g = ac.createGain(); g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(o.g||0.3, t + (o.a||0.002)); g.gain.exponentialRampToValueAtTime(0.0001, t + o.dur);
+    src.connect(fl); fl.connect(g); g.connect(master); src.start(t, Math.random()*0.5); src.stop(t + o.dur + 0.02);
+  }
+  const crackle = (n, span, g, p=1) => { for (let i=0;i<n;i++) noise({ft:'highpass', f:2500*p, dur:0.02, g, when:Math.random()*span}); };
+  return { init, setVol, toggleMute, tone, noise, crackle, get vol(){return vol}, get muted(){return muted} };
+})();
+const T = Snd.tone, N = Snd.noise;
+
+/* ---------- 武器（打つ音・倒す音・色・必殺技） ---------- */
+const WEAPONS = [
+  { id:'wood', name:'木の棒', color:'#c98a4b', glow:'#ffd9a8', len:46, w:9, sp:'こんしんの いちげき',
+    tick:(p)=>{ N({f:1100*p,q:3,dur:.05,g:.55}); T({f:260*p,f2:170*p,dur:.06,g:.35}); },
+    kill:(p)=>{ T({f:720*p,f2:210*p,dur:.15,g:.5}); T({f:1400*p,f2:420*p,dur:.08,g:.15}); N({ft:'lowpass',f:600,dur:.12,g:.3}); } },
+  { id:'bronze', name:'銅の剣', color:'#d9893a', glow:'#ffe2b0', len:58, w:8, sp:'どうのけん らんぶ',
+    tick:(p)=>{ T({type:'triangle',f:2100*p,dur:.09,g:.22}); T({f:3150*p,dur:.06,g:.09}); N({ft:'highpass',f:5000,dur:.015,g:.22}); },
+    kill:(p)=>{ N({ft:'highpass',f:2500,f2:8000,dur:.13,g:.4}); T({type:'triangle',f:1800*p,dur:.38,g:.17,when:.03}); T({f:2700*p,dur:.32,g:.09,when:.03}); } },
+  { id:'iron', name:'鉄の剣', color:'#b9c6d6', glow:'#ffffff', len:66, w:10, sp:'てっぺき くだき',
+    tick:(p)=>{ for (const f of [1250,1890,2710,3560]) T({f:f*p,dur:.14,g:.07}); N({f:3000,q:2,dur:.02,g:.3}); T({f:150*p,f2:90,dur:.05,g:.22}); },
+    kill:(p)=>{ N({f:2600,f2:500,q:1.5,dur:.2,g:.55}); T({f:130,f2:45,dur:.22,g:.5}); for (const f of [1250,1890,2710]) T({f:f*p,dur:.4,g:.05,when:.02}); } },
+  { id:'fire', name:'炎の剣', color:'#ff6a2b', glow:'#ffd23f', len:68, w:11, sp:'ほのおの たつまき',
+    tick:(p)=>{ N({ft:'lowpass',f:300*p,f2:2600*p,dur:.09,g:.5}); T({f:95*p,f2:60,dur:.08,g:.28}); },
+    kill:(p)=>{ N({ft:'lowpass',f:200,f2:2200,dur:.55,g:.65,a:.03}); T({type:'sawtooth',f:85,f2:40,dur:.45,g:.12}); } },
+  { id:'thunder', name:'雷の槍', color:'#ffe94a', glow:'#bfe8ff', len:80, w:7, sp:'いかずちの あめ',
+    tick:(p)=>{ Snd.crackle(4,.04,.25,p); T({type:'square',f:3000*p,dur:.015,g:.04}); },
+    kill:(p)=>{ Snd.crackle(14,.18,.3); N({ft:'lowpass',f:160,dur:.85,g:.75,a:.01}); T({f:60,f2:30,dur:.6,g:.4}); } },
+  { id:'light', name:'光の大剣', color:'#fff6c2', glow:'#9ff4ff', len:84, w:14, sp:'ひかりの だいせいけん',
+    tick:(p)=>{ T({f:2093*p,dur:.25,g:.14}); T({f:2093*2.76*p,dur:.12,g:.05}); },
+    kill:(p)=>{ [1047,1319,1568,2093].forEach((f,i)=>T({f:f*p,dur:.9,g:.09,when:i*.04})); N({ft:'highpass',f:8000,dur:.45,g:.1}); } },
+];
+const SFX = {
+  miss(){ T({type:'triangle',f:170,f2:120,dur:.11,g:.28}); },
+  hurt(){ N({ft:'lowpass',f:500,dur:.22,g:.55}); T({type:'square',f:210,f2:80,dur:.22,g:.12}); },
+  levelup(){ [523,659,784,1047].forEach((f,i)=>T({type:'triangle',f,dur:.22,g:.22,when:i*.08})); },
+  get(){ [523,659,784,1047].forEach((f,i)=>T({type:'triangle',f,dur:.14,g:.2,when:i*.05}));
+    [659,784,1047].forEach(f=>T({type:'triangle',f,dur:.5,g:.09,when:.22})); },
+  warp(){ N({ft:'bandpass',f:600,f2:3200,q:2,dur:.18,g:.35}); },
+  rattle(){ for (let i = 0; i < 5; i++) T({type:'square',f:700+Math.random()*500,dur:.03,g:.06,when:i*.05}); },
+  boom(){ N({ft:'lowpass',f:900,f2:120,dur:.6,g:.8}); T({f:80,f2:35,dur:.5,g:.5}); },
+  spStart(){ T({f:180,f2:1300,dur:.6,g:.2}); N({ft:'highpass',f:1500,f2:7000,dur:.6,g:.12}); },
+  spFail(){ T({type:'sawtooth',f:320,f2:90,dur:.55,g:.13}); N({ft:'lowpass',f:900,f2:200,dur:.5,g:.2}); },
+  boss(){ T({f:55,f2:40,dur:1.4,g:.5,a:.2}); N({ft:'lowpass',f:120,dur:1.2,g:.4,a:.2}); },
+  bossAtk(){ N({ft:'lowpass',f:300,f2:80,dur:.5,g:.6}); T({f:90,f2:40,dur:.4,g:.4}); },
+  ui(){ T({type:'triangle',f:880,dur:.06,g:.15}); },
+  clear(){ [523,659,784,1047,1319].forEach((f,i)=>T({type:'triangle',f,dur:.3,g:.2,when:i*.1})); },
+  coin(){ T({type:'square',f:988,dur:.07,g:.1}); T({type:'square',f:1319,dur:.28,g:.1,when:.07}); },
+  clang(){ for (const f of [820,1230,1710,2440]) T({f,dur:.4,g:.1}); N({f:2600,q:3,dur:.05,g:.45}); },
+  chest(){ [659,784,1047,1319,1568].forEach((f,i)=>T({type:'triangle',f,dur:.18,g:.18,when:i*.05})); },
+  rush(){ [330,330,440,554,659].forEach((f,i)=>T({type:'sawtooth',f,dur:.12,g:.09,when:i*.09})); },
+  rock(){ N({ft:'lowpass',f:700,f2:180,dur:.2,g:.55}); T({f:120,f2:60,dur:.15,g:.25}); },
+  milestone(){ [784,988,1175].forEach((f,i)=>T({type:'triangle',f,dur:.15,g:.16,when:i*.05})); }
+};
+
+/* ---------- ことば ---------- */
+const WORDS = {
+  0: ['あ','い','う','え','お','か','き','く','け','こ','さ','す','せ','そ','た','て','と','な','ね','の','は','ほ','ま','み','む','も','や','ゆ','よ','ら','る','わ'],
+  1: ['いぬ','ねこ','うし','うま','とり','かめ','くま','さる','たこ','いか','かに','あめ','ゆき','そら','うみ','やま','はな','ほし','つき','もり','かぜ','みみ','はね','くも','あり','せみ','えび','ふね','いえ','わに'],
+  2: ['うさぎ','きつね','たぬき','りんご','みかん','いちご','めだか','すいか','さかな','かえる','こあら','ぱんだ','くるま','つばめ','だんご','おばけ','かかし','おしろ','たまご','ひまわり','ほたる','すずめ','あひる','てがみ','ぼうし'],
+  3: ['らっこ','きって','ちゃわん','しゃしん','にんじん','かぼちゃ','でんしゃ','きっぷ','がっこう','ちょうちょ','じてんしゃ','きょうりゅう','おにぎり','ともだち','たいよう','えんぴつ','せんせい','どうぶつえん','ろけっと','ゆうえんち']
+};
+WORDS[4] = ['しんかんせん','きゅうきゅうしゃ','しょうぼうしゃ','ほっかいどう','うんどうかい','すいぞくかん','としょかん','ぎゅうにゅう','ちゅうしゃじょう','ゆきだるま','かいちゅうでんとう','せんぷうき','れいぞうこ','でんしれんじ','はっぴょうかい','じゃんけんぽん','おとしだま','かぶとむし','くわがた','ぷらねたりうむ'];
+WORDS[5] = ['いぬが はしる','ねこが ねむる','あさごはんを たべる','しゅくだいを する','そらを とぶ','みずを のむ','ほんを よむ','はを みがく','てを あらう','くつを はく','おふろに はいる','でんしゃに のる','うたを うたう','えを かく','ぼうしを かぶる'];
+const pick = a => a[Math.floor(Math.random()*a.length)];
+
+/* =========================================================
+   ゲームの決まり
+   ========================================================= */
+const LV_STEP = 6;                  // 6体ごとに レベルアップ
+const WEAPON_AT = {3:1, 5:2, 11:4}; // Lv3 → 銅の剣、Lv5 → 鉄の剣、Lv11 → 雷の槍（ボス1 → 炎の剣、ボス2 → 光の大剣）
+// とちゅうの できごと（その ステージで たおした数で起きる）
+const EVENTS1 = [
+  {at:4,  type:'chest'},
+  {at:8,  type:'banner', text:'コウモリの むれ！', sub:'空を とぶ てきは 足が はやいよ'},
+  {at:14, type:'banner', text:'たてを もった てき！', sub:'たてを こわしてから たおそう'},
+  {at:18, type:'rush'},
+  {at:25, type:'chest'},
+  {at:28, type:'bonus'},
+  {at:30, type:'banner', text:'おばけ と でかスライム！', sub:'おばけの 文字は きえるよ。おぼえて 打て！'},
+  {at:36, type:'chest'},
+];
+const STAGES = [
+  { name:'ステージ 1', sub:'はじまりの もり', bg:'forest', bossAfter:40, events:EVENTS1,
+    kind(k){
+      if (k < 8) return 'slime';
+      if (k < 14) return pick(['slime','bat','bat']);
+      if (k < 30) return pick(['slime','bat','knight','knight','shroom']);
+      return pick(['bat','knight','ghost','ghost','bigslime','bigslime','shroom']);
+    },
+    tier(k){ if (k < 8) return 1; if (k < 18) return Math.random() < .6 ? 2 : 1; return Math.random() < .6 ? 3 : 2; },
+    boss:{ name:'もりのぬし くまごろう', look:'bear', atk:14, reward:3,
+      lines:['わしは もりの ぬしじゃ','ここを とおりたければ','わしを たおして みるがいい'] } },
+  { name:'ステージ 2', sub:'よるの おしろ', bg:'castle', bossAfter:40,
+    events:[
+      {at:2,  type:'banner', text:'ワープする にんじゃ！', sub:'とつぜん ちかづいてくるよ'},
+      {at:6,  type:'chest'},
+      {at:10, type:'rush'},
+      {at:14, type:'banner', text:'がいこつ！', sub:'たおしても 1回 おきあがるよ'},
+      {at:20, type:'bonus'},
+      {at:23, type:'banner', text:'ばくだん！', sub:'たおすと まわりの てきも ふっとぶ'},
+      {at:28, type:'dark'},
+      {at:34, type:'chest'},
+    ],
+    kind(k){
+      if (k < 2) return pick(['bat','ghost','knight']);
+      if (k < 14) return pick(['ninja','ninja','bat','knight','ghost']);
+      if (k < 23) return pick(['skel','skel','ninja','bat','ghost','bigslime']);
+      return pick(['bomb','bomb','skel','ninja','ghost','knight','bat']);
+    },
+    tier(k){ if (k < 10) return Math.random() < .6 ? 3 : 2; if (k < 25) return Math.random() < .6 ? 4 : 3; const r = Math.random(); return r < .45 ? 4 : r < .75 ? 5 : 3; },
+    boss:{ name:'ほねほね だいおう', look:'skull', atk:18, reward:5,
+      lines:['よくぞ ここまで きたな','わがはいは よるの おう','この おしろは わたさぬ','ほねの ずいまで ふるえるがいい'] } },
+];
+const ST = () => STAGES[G.stage];
+let state = 'title';
+let G = null;
+let book = store.get('kotoba_weapons_v1', ['wood']);
+let titleT = 0, lastRecId = null;
+
+function newGame(){
+  G = { t:0, scroll:0, score:0, combo:0, maxCombo:0, hits:0, misses:0, playTime:0,
+    hp:5, maxHp:5, lv:1, kills:0, weapon:0, gauge:0,
+    enemies:[], parts:[], floats:[], target:null, spawnT:0.6,
+    shake:0, hitstop:0, flash:0, flashColor:'#fff', swing:0, heroHurt:0,
+    phase:'walk', mode:'normal', modeT:0, evIdx:0, chestN:0, lastKinds:[],
+    boss:null, sp:null, note:null, banner:null, pendingLv:0, stage:0, sk:0, dark:0, transT:0 };
+}
+const curW = () => WEAPONS[G.weapon];
+
+/* ---------- 敵 ---------- */
+function usedFirst(){ // いま画面にいる てきの「次に打つ文字」
+  const s = new Set(G.enemies.filter(e => !e.dead).map(e => { const u = e.word.units[e.word.idx] || e.word.units[0]; return guideOf(u, '')[0]; }));
+  if (G.boss && !G.boss.dying) { const w = G.boss.word, u = w.units[w.idx]; if (u) s.add(guideOf(u, w.buf)[w.buf.length] || ''); }
+  return s;
+}
+function pickWord(pool){ // 打ち始めの文字が かぶらない ことばを えらぶ（ねらいが まよわない）
+  const used = usedFirst(); let text, tries = 0;
+  do { text = pick(pool); tries++; } while (tries < 50 && used.has(guideOf(parseWord(text).units[0], '')[0]));
+  return text;
+}
+function pickKind(k){ // 同じ しゅるいが 3回 つづかないように
+  let kind, tries = 0;
+  do { kind = pickKind0(k); tries++; } while (tries < 10 && G.lastKinds.length >= 2 && G.lastKinds.slice(-2).every(x => x === kind) && (k >= 8 || G.stage > 0));
+  G.lastKinds.push(kind); return kind;
+}
+function pickKind0(k){ return G ? ST().kind(k) : STAGES[0].kind(k); }
+function tierFor(k){ return ST().tier(k); }
+function addEnemy(kind, text, o = {}){
+  const lane = kind === 'bat' ? 'air' : kind === 'coin' ? 'coin' : 'ground';
+  const sx = o.x ?? W - 80;
+  let row = freeRow(lane, sx, parseWord(text).units.length, null); // ことばの箱を だんちがいに
+  if (row > 2 && !o.force) return null;                    // 空いている段が ないときは 出さない
+  row = Math.min(row, 2);
+  const e = Object.assign({ kind, lane, row, word:parseWord(text), x: W + 50, y: kind === 'bat' ? GROUND - 120 : GROUND,
+    vx: -(40 + Math.min(G.kills, 80) * 1.1 + Math.random()*8) * Math.max(.55, Math.min(1, 5 / parseWord(text).units.length)), vy:0, t:Math.random()*10, hit:0, kb:0, shakeT:0, dead:false, enter:true, fade:1 }, o);
+  G.enemies.push(e); return e;
+}
+function freeRow(lane, x, len, self){ // 箱の はばを 見て、かさならない 段を さがす
+  const near = G.enemies.filter(e => e !== self && !e.dead && e.lane === lane && Math.abs(e.x - x) < Math.max(150, (len + e.word.units.length) * 14 + 30));
+  let row = 0; while (near.some(e => e.row === row)) row++; return row;
+}
+function spawnEnemy(){
+  const k = G.sk;
+  if (G.mode === 'rush') {
+    const kind = pick(['slime','bat']), s2 = G.stage > 0;
+    addEnemy(kind, pickWord(Math.random() < .6 ? WORDS[s2 ? 1 : 0] : WORDS[s2 ? 2 : 1]), { vx: -((s2 ? 75 : 85) + Math.random()*20) });
+    return;
+  }
+  const kind = pickKind(k);
+  if (kind === 'knight') {
+    const e = addEnemy('knight', pickWord(WORDS[G.stage > 0 ? 2 : 1])); if (!e) return;
+    e.shield = true; e.body = pick(WORDS[tierFor(k)]); e.vx *= .8; return;
+  }
+  if (kind === 'bigslime') { const e = addEnemy('bigslime', pickWord(WORDS[2])); if (e) e.vx *= .75; return; }
+  if (kind === 'bomb') { const e = addEnemy('bomb', pickWord(WORDS[tierFor(k)])); if (e) e.vx *= .8; return; }
+  if (kind === 'ninja') { const e = addEnemy('ninja', pickWord(WORDS[tierFor(k)])); if (e) { e.vx *= .8; e.warpT = 1.6 + Math.random(); } return; }
+  const e = addEnemy(kind, pickWord(WORDS[tierFor(k)]));
+  if (e && kind === 'bat') e.vx *= 1.25;
+}
+function spawnCoin(){
+  addEnemy('coin', pickWord(WORDS[0]), { x: 330 + Math.random()*560, y: -30, vx:0, vy:300, enter:false, harmless:true, noKill:true, life:3.2, force:true });
+}
+function spawnChest(){
+  addEnemy('chest', pickWord(WORDS[2]), { vx:-95, harmless:true, noKill:true, force:true });
+  G.floats.push({ text:'たからばこ！', x:W - 120, y:GROUND - 150, vy:-30, life:1.4, max:1.4, size:26, color:'#ffd23f' });
+}
+function throwRock(b){
+  const tx = HERO_X + 30, sx = b.x - 80, sy = GROUND - 170, time = (b.line >= 2 ? 2.6 : 3.2);
+  const s2 = G.stage > 0;
+  addEnemy('rock', pickWord(b.line === 0 ? WORDS[s2 ? 1 : 0] : WORDS[s2 ? 2 : 1]), { x:sx, y:sy, vx:-(sx - tx)/time, vy:((GROUND - 60) - sy)/time, enter:false, noKill:true, force:true, bone:s2 });
+  b.attackAnim = .3; SFX.rock();
+}
+function runEvent(ev){
+  if (ev.type === 'chest') spawnChest();
+  if (ev.type === 'banner') G.banner = { text:ev.text, sub:ev.sub, t:2.2 };
+  if (ev.type === 'rush') { G.mode = 'rush'; G.modeT = 10; G.spawnT = 0.8; G.banner = { text:'ラッシュ！', sub:'10びょう どんどん 出てくるぞ！', t:1.8 }; SFX.rush(); }
+  if (ev.type === 'dark') { G.dark = 9; G.banner = { text:'くらやみ！', sub:'ちかくの てきしか 見えないぞ', t:1.8 }; SFX.boss(); }
+  if (ev.type === 'bonus') { G.mode = 'bonus'; G.modeT = 7; G.spawnT = 0.8; G.banner = { text:'ボーナスタイム！', sub:'ふってくる コインの 文字を 打とう', t:1.8 }; SFX.chest(); }
+}
+function spawnBoss(){
+  G.phase = 'boss'; G.dark = 0;
+  const def = ST().boss;
+  G.boss = { def, x:W + 160, tx:740, y:GROUND, line:0, word:parseWord(def.lines[0]), hp:def.lines.length,
+    atkMax:def.atk, atk:def.atk, rockT:3.5, throws:0, hit:0, t:0, dying:0, shakeT:0, attackAnim:0 };
+  G.banner = { text:'ボス あらわる！', sub:def.name, t:2.4 };
+  SFX.boss(); G.shake = 10;
+}
+
+/* ---------- 入力 ---------- */
+const toastEl = document.getElementById('toast'); let toastT = 0;
+function toast(msg){ toastEl.textContent = msg; toastEl.style.display = 'block'; toastT = 3; }
+
+window.addEventListener('keydown', (e) => {
+  Snd.init();
+  if (e.target && e.target.id === 'name') { if (e.key === 'Enter' && !e.isComposing) { e.target.blur(); startGame(); } return; }
+  if (e.isComposing || e.key === 'Process' || e.keyCode === 229) {
+    if (state === 'play' || state === 'special') toast('日本語入力が オンです。「英数」キーを おしてね');
+    e.preventDefault(); return;
+  }
+  if (e.key === ' ' || e.key === 'Backspace') e.preventDefault();
+  if (state === 'title' || state === 'result') { if (e.key === 'Enter') startGame(); return; }
+  if (state === 'pause') { if (e.key === 'Escape') resume(); return; }
+  if (e.key === 'Escape' && (state === 'play' || state === 'special')) { pause(); return; }
+  if (e.metaKey || e.ctrlKey || e.altKey) return;
+  if (state === 'play') {
+    if (e.key === ' ') { if (G.gauge >= 100) startSpecial(); return; }
+    const k = normKey(e.key); if (k) onType(k);
+  } else if (state === 'special') {
+    const k = normKey(e.key); if (k) onSpecialType(k);
+  }
+});
+function normKey(key){
+  if (!key || key.length !== 1) return null;
+  const k = key.normalize('NFKC').toLowerCase();
+  return /^[a-z\-,.!?']$/.test(k) ? k : null;
+}
+function wordAnchor(t){
+  if (t === 'boss') return { x: W/2, y: 140 };
+  const up = { bat:64, coin:40, rock:34, bigslime:110, chest:62, ghost:90, skel:94, bomb:72 }[t.kind] ?? 84;
+  return { x: t.x, y: t.y - up - (t.row || 0) * 66 };
+}
+function onType(k){
+  const b = G.boss, bossReady = !!(b && !b.dying && b.x <= b.tx + 4);
+  let tgt = G.target;
+  if (tgt && tgt !== 'boss' && tgt.dead) tgt = null;
+  if (tgt === 'boss' && (!bossReady || (b.word.buf === '' && !canStart(b.word, k)))) tgt = null;
+  if (!tgt) {
+    if (bossReady && b.word.idx > 0 && canStart(b.word, k)) tgt = 'boss';  // ボスの文の とちゅうなら ボスが先
+    else {
+      const cands = G.enemies.filter(e => !e.dead && !(e.down > 0) && e.x < W - 10 && e.y > 10 && canStart(e.word, k)).sort((a,c) => a.x - c.x);
+      if (cands.length) tgt = cands[0];
+      else if (bossReady && canStart(b.word, k)) tgt = 'boss';
+    }
+  }
+  if (!tgt) { G.target = null; miss(); return; }
+  G.target = tgt;
+  const w = tgt === 'boss' ? b.word : tgt.word;
+  const r = feedKey(w, k);
+  if (r === 'miss') { miss(); return; }
+  hit(k, tgt, r);
+}
+function miss(){
+  G.misses++; G.combo = 0; SFX.miss();
+  const t = G.target;
+  if (t === 'boss' && G.boss) G.boss.shakeT = .25; else if (t) t.shakeT = .25;
+  G.shake = Math.max(G.shake, 3);
+}
+function comboPitch(){ return 1 + Math.min(G.combo, 60) * 0.011; }  // コンボが続くほど音が高くなる
+function hit(k, tgt, r){
+  G.hits++; G.combo++; G.maxCombo = Math.max(G.maxCombo, G.combo);
+  G.score += 10 + Math.floor(G.combo / 5) * 2;
+  G.gauge = Math.min(100, G.gauge + 2.2);
+  curW().tick(comboPitch());
+  G.swing = 1;
+  const a = wordAnchor(tgt);
+  G.floats.push({ text:k, x:a.x + (Math.random()*30-15), y:a.y + 18, vy:-110, life:.45, max:.45, size:24, color:curW().glow });
+  const tx = tgt === 'boss' ? G.boss.x : tgt.x, ty = tgt === 'boss' ? G.boss.y - 100 : tgt.y - 24;
+  G.parts.push({ type:'bolt', x:HERO_X + 40, y:GROUND - 70, tx, ty, life:.12, max:.12, color:curW().glow });
+  if (tgt === 'boss') G.boss.hit = .08; else { tgt.hit = .08; tgt.kb = 6; }
+  if ([10,30,50,100].includes(G.combo)) milestone(G.combo);
+  if (r === 'done') { if (tgt === 'boss') bossLineDone(); else killEnemy(tgt); }
+}
+function milestone(n){
+  const words = {10:'いいね！',30:'すごい！',50:'てんさい！',100:'でんせつ！'};
+  if (!G.banner || G.banner.small) G.banner = { text:`${n} コンボ`, sub:words[n], t:1.2, small:true };
+  SFX.milestone();
+}
+
+/* ---------- たおす・演出 ---------- */
+function burst(x, y, color, n, spd=220, size=4){
+  for (let i = 0; i < n; i++) { const a = Math.random()*Math.PI*2, s = spd*(0.3+Math.random());
+    G.parts.push({ type:'dot', x, y, vx:Math.cos(a)*s, vy:Math.sin(a)*s - 60, life:.6, max:.6, color, size:size*(0.6+Math.random()*.8) }); }
+}
+function killFx(x, y, big){
+  const wp = curW(), m = big ? 2 : 1;
+  if (wp.id === 'wood') { burst(x, y, '#d9b27c', 14*m, 160, 5); burst(x, y, '#ffffff', 6*m, 120, 3); }
+  if (wp.id === 'bronze') { G.parts.push({type:'slash', x, y, ang:-.5, life:.25, max:.25, color:'#fff', len:150*m}); burst(x, y, '#ffe2b0', 12*m); }
+  if (wp.id === 'iron') { G.parts.push({type:'slash', x, y, ang:-.6, life:.28, max:.28, color:'#fff', len:170*m});
+    G.parts.push({type:'slash', x, y, ang:.6, life:.28, max:.28, color:'#cfe0ff', len:170*m, delay:.06}); burst(x, y, '#e6eeff', 16*m, 260, 4); }
+  if (wp.id === 'fire') { for (let i = 0; i < 26*m; i++) G.parts.push({type:'flame', x:x+(Math.random()*60-30), y:y+(Math.random()*30), vx:(Math.random()*60-30), vy:-120-Math.random()*160, life:.7, max:.7, size:8+Math.random()*10}); }
+  if (wp.id === 'thunder') { G.parts.push({type:'lightning', x, y, life:.3, max:.3}); G.flash = .18; G.flashColor = '#e8f6ff'; burst(x, y, '#ffe94a', 18*m, 300, 3); }
+  if (wp.id === 'light') { G.parts.push({type:'pillar', x, y, life:.6, max:.6}); burst(x, y, '#ffffff', 22*m, 200, 3); }
+  G.parts.push({type:'ring', x, y, life:.35, max:.35, color:wp.glow, r:big?120:70});
+}
+function killEnemy(e){
+  if (e.shield) { // たてを こわす
+    e.shield = false; e.word = parseWord(e.body); e.hit = .15; e.kb = 14;
+    SFX.clang(); burst(e.x - 20, e.y - 30, '#9fb4d9', 16, 240, 5);
+    G.score += 40; G.floats.push({ text:'たてを こわした！', x:e.x, y:e.y - 120, vy:-40, life:.9, max:.9, size:20, color:'#bfe8ff' });
+    return;
+  }
+  if (e.kind === 'skel' && !e.revived) { // がいこつは 1回 おきあがる
+    e.revived = true; e.down = 1.1; G.target = null; e.word = parseWord(pickWord(WORDS[1]));
+    SFX.rattle(); curW().kill(comboPitch()); killFx(e.x, e.y - 24, false); G.score += 40;
+    G.floats.push({ text:'くずれた…？', x:e.x, y:e.y - 110, vy:-40, life:.9, max:.9, size:20, color:'#eee' });
+    return;
+  }
+  e.dead = true; G.target = null;
+  if (e.kind === 'coin') {
+    G.score += 100; G.gauge = Math.min(100, G.gauge + 5); SFX.coin();
+    burst(e.x, e.y, '#ffd23f', 12, 180, 4); G.floats.push({ text:'+100', x:e.x, y:e.y - 30, vy:-70, life:.7, max:.7, size:22, color:'#ffd23f' });
+    return;
+  }
+  if (e.kind === 'rock') {
+    G.score += 60; SFX.rock(); curW().tick(comboPitch());
+    burst(e.x, e.y, '#8d8d99', 16, 240, 6); G.floats.push({ text:'はじいた！', x:e.x, y:e.y - 40, vy:-60, life:.7, max:.7, size:20, color:'#fff' });
+    return;
+  }
+  if (e.kind === 'chest') {
+    SFX.chest(); burst(e.x, e.y - 30, '#ffd23f', 24, 260, 5); G.parts.push({type:'ring', x:e.x, y:e.y - 30, life:.4, max:.4, color:'#ffd23f', r:110});
+    G.chestN++;
+    let msg;
+    if (G.hp < G.maxHp) { G.hp = Math.min(G.maxHp, G.hp + 2); msg = 'たいりょく かいふく！'; }
+    else if (G.chestN % 2) { G.gauge = 100; msg = 'ひっさつゲージ まんたん！'; }
+    else { G.score += 1000; msg = 'ボーナス +1000！'; }
+    G.banner = { text:msg, t:1.3, small:true };
+    return;
+  }
+  G.kills++; G.sk++;
+  const pts = 50 + e.word.units.length * 20 + G.combo * 2;
+  G.score += pts;
+  G.gauge = Math.min(100, G.gauge + 9);
+  curW().kill(comboPitch());
+  killFx(e.x, e.y - 24, false);
+  G.floats.push({ text:'+' + pts, x:e.x, y:e.y - 60, vy:-60, life:.9, max:.9, size:26, color:'#ffd23f' });
+  burst(e.x, e.y - 20, ENEMY_COLOR[e.kind] || '#fff', 16, 260, 6);
+  G.shake = Math.max(G.shake, 6); G.hitstop = .045;
+  if (e.kind === 'bigslime') { // ぶんれつ
+    for (let i = 0; i < 2; i++) addEnemy('slime', pickWord(WORDS[0]), { x:e.x + 20 + i*70, small:true, enter:false, vx:-(60 + i*10), kb:8, force:true });
+    G.floats.push({ text:'ぶんれつした！', x:e.x, y:e.y - 140, vy:-40, life:.9, max:.9, size:20, color:'#9fdcff' });
+  }
+  if (e.kind === 'bomb') { // ばくはつ：まわりの てきも ふっとぶ
+    SFX.boom(); G.shake = 18; G.flash = .2; G.flashColor = '#ffb02e';
+    G.parts.push({type:'ring', x:e.x, y:e.y - 30, life:.5, max:.5, color:'#ffb02e', r:240});
+    burst(e.x, e.y - 30, '#ffb02e', 30, 380, 6); burst(e.x, e.y - 30, '#3a3a3a', 16, 260, 7);
+    let n = 0;
+    for (const o of G.enemies) if (o !== e && !o.dead && !o.harmless && Math.abs(o.x - e.x) < 240 && o.x < W) {
+      o.dead = true; if (G.target === o) G.target = null; killFx(o.x, o.y - 24, false);
+      if (!o.noKill) { G.kills++; G.sk++; n++; G.score += 150; }
+    }
+    if (n) G.floats.push({ text:`まきこみ ${n}たい！`, x:e.x, y:e.y - 150, vy:-40, life:1.1, max:1.1, size:24, color:'#ffb02e' });
+  }
+  checkLevel();
+}
+const ENEMY_COLOR = { slime:'#58d26b', bat:'#9b6bff', shroom:'#ff5a5a', knight:'#ff5a5a', ghost:'#eef', bigslime:'#4fa9ff', ninja:'#4a4a6a', skel:'#eeeeee', bomb:'#333' };
+function checkLevel(){
+  const lv = 1 + Math.floor(G.kills / LV_STEP);
+  if (lv > G.lv) {
+    if (state !== 'play') { G.pendingLv = lv; return; }
+    levelUp(lv);
+  }
+}
+function levelUp(lv){
+  G.lv = lv; G.hp = Math.min(G.maxHp, G.hp + 1);
+  SFX.levelup();
+  G.banner = { text:'レベルアップ！', sub:`Lv ${lv}　たいりょくが 1 かいふく`, t:1.6 };
+  let best = G.weapon;
+  for (const l in WEAPON_AT) if (lv >= +l && WEAPON_AT[l] > best) best = WEAPON_AT[l];
+  if (best > G.weapon) { const g = G; setTimeout(() => { if (G === g && best > G.weapon) giveWeapon(best); }, 600); }
+}
+function giveWeapon(idx){ // ゲームは 止めない。画面の 左わきに しらせを 出す
+  G.weapon = idx; const wp = WEAPONS[idx];
+  if (!book.includes(wp.id)) { book.push(wp.id); store.set('kotoba_weapons_v1', book); }
+  G.note = { idx, t:0, max:3.6 };
+  SFX.get(); const g = G; setTimeout(() => { if (G === g) wp.kill(1); }, 420);
+  burst(HERO_X, GROUND - 60, wp.glow, 22, 240, 4);
+  G.parts.push({type:'ring', x:HERO_X, y:GROUND - 60, life:.5, max:.5, color:wp.glow, r:110});
+  G.floats.push({ text:'パワーアップ！', x:HERO_X + 10, y:GROUND - 175, vy:-40, life:1.2, max:1.2, size:22, color:wp.glow });
+}
+function startStage(i){
+  G.stage = i; G.sk = 0; G.evIdx = 0; G.phase = 'walk'; G.mode = 'normal'; G.spawnT = 1.0;
+  G.enemies = []; G.target = null; G.dark = 0; G.lastKinds = [];
+  if (i > 0) { G.hp = Math.min(G.maxHp, G.hp + 2); G.flash = .5; G.flashColor = '#fff'; }
+  G.banner = { text:STAGES[i].name, sub:STAGES[i].sub + (i > 0 ? '　たいりょく 2 かいふく' : ''), t:2.2 };
+}
+function bossLineDone(){
+  const b = G.boss; if (!b || b.dying) return;
+  b.line++; b.hp--; G.target = null;
+  curW().kill(comboPitch());
+  killFx(b.x, b.y - 100, true);
+  const pts = 300 + G.combo * 3; G.score += pts;
+  G.shake = 14; G.hitstop = .08; G.flash = .12; G.flashColor = '#fff';
+  G.floats.push({ text:'+' + pts, x:b.x, y:b.y - 180, vy:-50, life:1, max:1, size:32, color:'#ffd23f' });
+  if (b.hp <= 0) { b.dying = 1.6; return; }
+  b.word = parseWord(b.def.lines[b.line]); b.atk = b.atkMax;
+}
+
+/* ---------- ひっさつわざ（１回も まちがえずに 打てたら はつどう） ---------- */
+function startSpecial(){
+  state = 'special';
+  G.sp = { word:parseWord(curW().sp), t:10, max:10, fail:false, end:0 };
+  G.gauge = 0; G.target = null; SFX.spStart();
+}
+function onSpecialType(k){
+  const sp = G.sp; if (sp.end) return;
+  const r = feedKey(sp.word, k);
+  if (r === 'miss') { specialFail(); return; }
+  G.hits++; G.combo++; G.maxCombo = Math.max(G.maxCombo, G.combo);
+  G.score += 15; curW().tick(1 + sp.word.typed * 0.025);
+  if (r === 'done') specialSuccess();
+}
+function specialFail(){
+  G.misses++; G.combo = 0; G.sp.end = 1.1; G.sp.fail = true; SFX.spFail();
+  G.banner = { text:'ふはつ…', sub:'１回も まちがえずに 打つと はつどう！', t:1.4, small:true };
+}
+function specialSuccess(){
+  G.sp.end = 1.2;
+  const wp = curW();
+  for (let i = 0; i < 3; i++) setTimeout(() => wp.kill(1 + i*0.12), i * 140);
+  G.flash = .5; G.flashColor = wp.glow; G.shake = 20; G.score += 500;
+  G.banner = { text:wp.sp + '！', sub:'ひっさつわざ はつどう！', t:1.6 };
+  for (const e of G.enemies) if (!e.dead && e.x < W && e.y > 0) {
+    killFx(e.x, e.y - 24, true); e.dead = true; e.shield = false; G.score += 120;
+    if (!e.noKill) { G.kills++; G.sk++; }
+  }
+  G.target = null;
+  if (G.phase === 'boss' && G.boss && !G.boss.dying && G.boss.x <= G.boss.tx + 4) setTimeout(() => { if (G) bossLineDone(); }, 500);
+  checkLevel();
+}
+
+/* =========================================================
+   更新
+   ========================================================= */
+function update(dt){
+  if (toastT > 0) { toastT -= dt; if (toastT <= 0) toastEl.style.display = 'none'; }
+  titleT += dt;
+  if (!G || state === 'title' || state === 'result' || state === 'pause') return;
+  G.t += dt;
+  G.shake = Math.max(0, G.shake - dt * 40);
+  G.flash = Math.max(0, G.flash - dt);
+  if (G.banner) { G.banner.t -= dt; if (G.banner.t <= 0) G.banner = null; }
+  updateParts(dt);
+
+  if (G.note) { G.note.t += dt; if (G.note.t > G.note.max) G.note = null; }
+  if (G.hitstop > 0) { G.hitstop -= dt; return; }
+
+  const sdt = dt * (state === 'special' ? 0.12 : 1);
+  if (state === 'special') {
+    const sp = G.sp;
+    if (sp.end) { sp.end -= dt; if (sp.end <= 0) { G.sp = null; state = 'play'; if (G.pendingLv) { const l = G.pendingLv; G.pendingLv = 0; levelUp(l); } } }
+    else { sp.t -= dt; if (sp.t <= 0) specialFail(); }
+  }
+  G.playTime += dt;
+  G.swing = Math.max(0, G.swing - dt * 6);
+  G.heroHurt = Math.max(0, G.heroHurt - dt);
+  if (G.phase === 'walk' || G.phase === 'trans' || (G.boss && G.boss.x > G.boss.tx + 4)) G.scroll += 90 * sdt;
+  if (G.dark > 0) G.dark = Math.max(0, G.dark - sdt);
+  if (G.phase === 'trans' || G.phase === 'end') {
+    G.transT -= dt;
+    if (G.transT <= 0) { if (G.phase === 'end') { endGame(true); return; } startStage(G.stage + 1); }
+  }
+
+  if (G.phase === 'walk') {
+    const evs = ST().events;
+    while (G.evIdx < evs.length && G.sk >= evs[G.evIdx].at && G.mode === 'normal') runEvent(evs[G.evIdx++]);
+    const alive = G.enemies.filter(e => !e.dead && !e.harmless).length;
+    G.spawnT -= sdt;
+    if (G.mode !== 'normal') {
+      G.modeT -= sdt;
+      if (G.modeT <= 0) {
+        G.banner = { text: G.mode === 'rush' ? 'ラッシュ クリア！' : 'ボーナス おわり！', t:1.2, small:true };
+        G.mode = 'normal'; G.spawnT = 0.8;
+      } else if (G.mode === 'rush' && G.spawnT <= 0 && alive < 5) { spawnEnemy(); G.spawnT = 0.7 + Math.random()*0.2; }
+      else if (G.mode === 'bonus' && G.spawnT <= 0 && G.enemies.filter(e => !e.dead && e.kind === 'coin').length < 5) { spawnCoin(); G.spawnT = 0.38; }
+    } else if (G.sk >= ST().bossAfter) {
+      if (!G.enemies.some(e => !e.dead && !e.harmless)) { G.enemies = []; G.target = null; spawnBoss(); }
+    } else {
+      if (alive === 0) G.spawnT = Math.min(G.spawnT, 0.25); // 画面が空なら すぐ次を出す
+      const maxAlive = G.stage > 0 ? (G.sk < 10 ? 3 : 4) : G.sk < 8 ? 2 : G.sk < 18 ? 3 : 4;
+      const roomy = !G.enemies.some(e => !e.dead && !e.harmless && e.x > W - 190); // 前の てきと 間を あける
+      if (G.spawnT <= 0 && alive < maxAlive && roomy) {
+        spawnEnemy();
+        G.spawnT = Math.max(0.9, 2.2 - G.kills * 0.04) * (0.8 + Math.random()*0.4);
+      }
+    }
+  }
+  for (const e of G.enemies) {
+    if (e.dead) continue;
+    e.t += sdt; e.hit = Math.max(0, e.hit - dt); e.shakeT = Math.max(0, e.shakeT - dt);
+    e.kb = Math.max(0, e.kb - dt * 60);
+    if (e.down > 0) { e.down -= sdt; if (e.down <= 0) { SFX.rattle(); G.floats.push({ text:'おきあがった！', x:e.x, y:e.y - 120, vy:-40, life:.8, max:.8, size:20, color:'#eee' }); } continue; }
+    if (e.kind === 'coin') {
+      if (e.y < GROUND - 28) e.y = Math.min(GROUND - 28, e.y + e.vy * sdt);
+      e.life -= sdt; if (e.life <= 0) { e.dead = true; if (G.target === e) G.target = null; }
+      continue;
+    }
+    if (e.enter && e.x > W - 80) e.x -= 600 * sdt;          // 画面の外から すばやく 入ってくる
+    else { e.enter = false; e.x += e.vx * sdt + e.kb * sdt * 20; e.y += e.vy * sdt; }
+    if (e.kind === 'bat') e.y = GROUND - 120 + Math.sin(e.t * 3) * 14;
+    if (e.kind === 'ninja' && !e.enter) { // とつぜん ワープして ちかづく
+      e.warpT -= sdt;
+      if (e.warpT <= 0 && e.x > 400) { burst(e.x, e.y - 30, '#c9c9e0', 10, 160, 6); e.x -= 120; e.row = Math.min(2, freeRow(e.lane, e.x, e.word.units.length, e)); e.warpT = 1.7 + Math.random()*.8; burst(e.x, e.y - 30, '#c9c9e0', 10, 160, 6); SFX.warp(); }
+    }
+    if (e.kind === 'ghost') e.fade = e.x < 640 ? Math.max(0.1, 1 - (640 - e.x) / 140) : 1;
+    if (e.x < HERO_X + 46) {
+      e.dead = true; if (G.target === e) G.target = null;
+      if (e.harmless) G.floats.push({ text:'にげられた…', x:HERO_X + 40, y:GROUND - 130, vy:-30, life:1, max:1, size:20, color:'#fff' });
+      else { damage(1); burst(e.x, e.y - 20, '#ffffff', 10); }
+    }
+  }
+  G.enemies = G.enemies.filter(e => !e.dead);
+  const b = G.boss;
+  if (b) {
+    b.t += sdt; b.hit = Math.max(0, b.hit - dt); b.shakeT = Math.max(0, b.shakeT - dt);
+    b.attackAnim = Math.max(0, b.attackAnim - dt);
+    if (b.dying) {
+      b.dying -= dt;
+      if (Math.random() < .5) burst(b.x + (Math.random()*120-60), b.y - Math.random()*180, ['#ffd23f','#ff6a2b','#fff'][Math.floor(Math.random()*3)], 4, 200, 5);
+      G.shake = 6;
+      if (b.dying <= 0) {
+        G.boss = null; SFX.clear(); G.score += G.hp * 200 + 1000; giveWeapon(b.def.reward);
+        const last = G.stage >= STAGES.length - 1;
+        G.phase = last ? 'end' : 'trans'; G.transT = 3.4; G.enemies = []; G.target = null;
+        G.banner = last ? { text:'ぜんステージ クリア！', sub:'きみは ほんものの ことばの ゆうしゃだ！', t:3.2 }
+                        : { text:ST().name + ' クリア！', sub:'つぎの ステージへ すすもう', t:2.6 };
+      }
+    } else if (b.x > b.tx) {
+      b.x -= 120 * sdt;
+    } else if (state === 'play') {
+      b.atk -= dt; b.rockT -= dt;
+      if (b.rockT <= 0) {
+        b.rockT = b.line >= 2 ? 3.6 : b.line === 1 ? 4.6 : 6;
+        if (b.def.look === 'skull' && b.line >= 1 && (b.throws++ % 2)) { // コウモリを よぶ
+          const e = addEnemy('bat', pickWord(WORDS[1]), { force:true }); if (e) e.vx *= 1.1; b.attackAnim = .3; SFX.warp();
+        } else throwRock(b);
+      }
+      if (b.atk <= 0) { b.atk = b.atkMax; b.attackAnim = .5; SFX.bossAtk(); damage(1); G.shake = 16; }
+    }
+  }
+}
+function damage(n){
+  G.hp -= n; G.combo = 0; G.heroHurt = .5; SFX.hurt(); G.shake = Math.max(G.shake, 12);
+  G.flash = .15; G.flashColor = '#ff4d5e';
+  if (G.hp <= 0) { G.hp = 0; setTimeout(() => { if (G && (state === 'play' || state === 'special')) endGame(false); }, 400); }
+}
+function updateParts(dt){
+  for (const p of G.parts) {
+    if (p.delay) { p.delay -= dt; if (p.delay > 0) continue; p.delay = 0; }
+    p.life -= dt;
+    if (p.type === 'dot') { p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 520 * dt; p.vx *= 0.98; }
+    if (p.type === 'flame') { p.x += p.vx * dt; p.y += p.vy * dt; p.vy *= 0.97; }
+  }
+  G.parts = G.parts.filter(p => p.life > 0);
+  for (const f of G.floats) { f.life -= dt; f.y += f.vy * dt; }
+  G.floats = G.floats.filter(f => f.life > 0);
+}
+
+/* =========================================================
+   描く
+   ========================================================= */
+function rr(c, x, y, w, h, r){ c.beginPath(); if (c.roundRect) c.roundRect(x,y,w,h,r); else c.rect(x,y,w,h); c.fill(); c.stroke(); }
+function outline(t, x, y, col){ ctx.lineWidth = 4; ctx.strokeStyle = '#000'; ctx.strokeText(t, x, y); ctx.fillStyle = col; ctx.fillText(t, x, y); }
+
+function draw(){
+  ctx.save();
+  const sh = G ? G.shake : 0;
+  if (sh) ctx.translate((Math.random()*2-1)*sh, (Math.random()*2-1)*sh);
+  drawBG(G ? G.scroll : titleT * 40);
+  if (G) {
+    drawHero(ctx, HERO_X, GROUND, G.swing, G.heroHurt, G.t, curW());
+    for (const e of G.enemies) drawEnemy(e);
+    if (G.boss) drawBoss(G.boss);
+    drawParts();
+    for (const e of G.enemies) if (!e.dead && !(e.down > 0)) { const a = wordAnchor(e); drawWordBox(a.x, a.y, e.word, G.target === e, e.kind === 'coin' || e.kind === 'rock' ? 22 : 26, e.shakeT, false, e.fade, e.shield ? 'たて' : e.kind === 'chest' ? 'たから' : ''); }
+    if (G.boss && !G.boss.dying && G.boss.x <= G.boss.tx + 4) drawBossUI(G.boss);
+    drawFloats();
+    if (G.dark > 0) { // くらやみ：主人公の まわりだけ 見える
+      const a = Math.min(1, G.dark, (9 - G.dark) * 2) * .94, cx = HERO_X + 120, cy = GROUND - 130;
+      const g = ctx.createRadialGradient(cx, cy, 110, cx, cy, 400);
+      g.addColorStop(0, 'rgba(6,3,18,0)'); g.addColorStop(1, `rgba(6,3,18,${a})`);
+      ctx.fillStyle = g; ctx.fillRect(-30, -30, W + 60, H + 60);
+    }
+  } else {
+    drawHero(ctx, 200, GROUND, (Math.sin(titleT*3)+1)/2*0.3, 0, titleT, WEAPONS[0]);
+  }
+  ctx.restore();
+  if (G) {
+    if (G.flash > 0) { ctx.globalAlpha = Math.min(.7, G.flash * 2.5); ctx.fillStyle = G.flashColor; ctx.fillRect(0,0,W,H); ctx.globalAlpha = 1; }
+    drawHUD();
+    if (G.note) drawNote(G.note);
+    if (state === 'special' && G.sp) drawSpecial();
+    if (G.banner) drawBanner(G.banner);
+  }
+}
+
+function drawBG(s){
+  if (G && STAGES[G.stage].bg === 'castle') { drawCastle(s); return; }
+  const g = ctx.createLinearGradient(0,0,0,H);
+  g.addColorStop(0,'#5ec8f2'); g.addColorStop(.6,'#bde9ff'); g.addColorStop(1,'#fff3c9');
+  ctx.fillStyle = g; ctx.fillRect(-30,-30,W+60,H+60);
+  ctx.fillStyle = '#fff6b0'; ctx.beginPath(); ctx.arc(800, 90, 40, 0, Math.PI*2); ctx.fill();
+  ctx.fillStyle = 'rgba(255,255,255,.9)';
+  for (let i = 0; i < 5; i++) { const x = ((i*260 - s*0.15) % (W+300) + W+300) % (W+300) - 150, y = 60 + (i%3)*40;
+    ctx.beginPath(); ctx.arc(x,y,24,0,Math.PI*2); ctx.arc(x+28,y-10,30,0,Math.PI*2); ctx.arc(x+60,y,22,0,Math.PI*2); ctx.fill(); }
+  hills(s*0.25, '#7cb7d9', 300, 80, 0.006, 140);
+  hills(s*0.45, '#5fa35d', 360, 50, 0.011, 30);
+  const tw = 170;
+  for (let i = -1; i < W/tw + 2; i++) {
+    const x = i*tw - ((s*0.7) % tw);
+    ctx.fillStyle = '#6b4226'; ctx.fillRect(x+40, GROUND-80, 14, 60);
+    ctx.fillStyle = '#2f8a4a'; ctx.beginPath(); ctx.arc(x+47, GROUND-95, 34, 0, Math.PI*2); ctx.fill();
+    ctx.fillStyle = '#3fa35a'; ctx.beginPath(); ctx.arc(x+38, GROUND-104, 18, 0, Math.PI*2); ctx.fill();
+  }
+  ctx.fillStyle = '#7ccf5a'; ctx.fillRect(-30, GROUND, W+60, 14);
+  ctx.fillStyle = '#9a6a3e'; ctx.fillRect(-30, GROUND+14, W+60, H-GROUND+30);
+  ctx.fillStyle = '#86593a';
+  const bw = 48;
+  for (let i = -1; i < W/bw + 2; i++) { const x = i*bw - (s % bw); ctx.fillRect(x, GROUND+30, 26, 8); ctx.fillRect(x+20, GROUND+60, 20, 8); }
+  ctx.strokeStyle = '#000'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(-30, GROUND); ctx.lineTo(W+30, GROUND); ctx.stroke();
+}
+function drawCastle(s){
+  const g = ctx.createLinearGradient(0,0,0,H);
+  g.addColorStop(0,'#120d33'); g.addColorStop(.55,'#3b2a6b'); g.addColorStop(1,'#8a4a6b');
+  ctx.fillStyle = g; ctx.fillRect(-30,-30,W+60,H+60);
+  ctx.fillStyle = '#fff';
+  for (let i = 0; i < 40; i++) { const x = ((i*137 - s*0.05) % (W+40) + W+40) % (W+40) - 20, y = (i*71) % 230 + 10;
+    ctx.globalAlpha = .4 + .6 * Math.abs(Math.sin(G.t*2 + i)); ctx.fillRect(x, y, 2, 2); }
+  ctx.globalAlpha = 1;
+  ctx.fillStyle = '#fff3c4'; ctx.beginPath(); ctx.arc(790, 100, 46, 0, Math.PI*2); ctx.fill();
+  ctx.fillStyle = '#3b2a6b'; ctx.beginPath(); ctx.arc(808, 90, 40, 0, Math.PI*2); ctx.fill();
+  const tw = 420; // とおくの おしろ
+  for (let i = -1; i < W/tw + 2; i++) {
+    const x = i*tw - ((s*0.2) % tw); ctx.fillStyle = '#241a4d';
+    ctx.fillRect(x+60, 230, 220, 140); ctx.fillRect(x+40, 180, 50, 190); ctx.fillRect(x+250, 160, 50, 210); ctx.fillRect(x+140, 200, 60, 170);
+    for (const [cx, w, top] of [[x+65,50,180],[x+275,50,160],[x+170,60,200]]) { ctx.beginPath(); ctx.moveTo(cx-w/2-6, top); ctx.lineTo(cx, top-50); ctx.lineTo(cx+w/2+6, top); ctx.fill(); }
+    ctx.fillStyle = '#ffd23f'; for (const [wx, wy] of [[x+58,220],[x+268,200],[x+164,240],[x+110,290],[x+220,290]]) ctx.fillRect(wx, wy, 10, 16);
+  }
+  hills(s*0.4, '#1d1440', 380, 30, 0.01, 10);
+  const pw = 220; // はしら と たいまつ
+  for (let i = -1; i < W/pw + 2; i++) {
+    const x = i*pw - ((s*0.7) % pw);
+    ctx.fillStyle = '#4a3f6b'; ctx.fillRect(x+30, GROUND-150, 30, 150); ctx.fillStyle = '#5a4f80'; ctx.fillRect(x+24, GROUND-160, 42, 14);
+    ctx.fillStyle = '#5a3a20'; ctx.fillRect(x+40, GROUND-120, 10, 18);
+    const fl = Math.sin(G.t*20 + i) * 3;
+    ctx.fillStyle = '#ff6a2b'; ctx.beginPath(); ctx.ellipse(x+45, GROUND-128, 8, 13 + fl, 0, 0, Math.PI*2); ctx.fill();
+    ctx.fillStyle = '#ffd23f'; ctx.beginPath(); ctx.ellipse(x+45, GROUND-125, 4, 7 + fl/2, 0, 0, Math.PI*2); ctx.fill();
+  }
+  ctx.fillStyle = '#6b5a8a'; ctx.fillRect(-30, GROUND, W+60, 14);
+  ctx.fillStyle = '#3d3360'; ctx.fillRect(-30, GROUND+14, W+60, H-GROUND+30);
+  ctx.strokeStyle = '#2a2248'; ctx.lineWidth = 3; const bw = 64;
+  for (let i = -1; i < W/bw + 2; i++) { const x = i*bw - (s % bw); ctx.beginPath(); ctx.moveTo(x, GROUND+14); ctx.lineTo(x, GROUND+50); ctx.moveTo(x+32, GROUND+50); ctx.lineTo(x+32, H); ctx.stroke(); }
+  ctx.beginPath(); ctx.moveTo(-30, GROUND+50); ctx.lineTo(W+30, GROUND+50); ctx.stroke();
+  ctx.strokeStyle = '#000'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(-30, GROUND); ctx.lineTo(W+30, GROUND); ctx.stroke();
+}
+function hills(s, color, base, amp, freq, phase){
+  ctx.fillStyle = color; ctx.beginPath(); ctx.moveTo(-30, H);
+  for (let x = -30; x <= W+30; x += 12) ctx.lineTo(x, base - amp*Math.abs(Math.sin((x + s)*freq + phase)) - 20*Math.sin((x+s)*freq*2.3));
+  ctx.lineTo(W+30, H); ctx.fill();
+}
+
+function drawHero(c, x, y, swing, hurt, t, wp){
+  const bob = Math.sin(t * 10) * 2.5;
+  c.save(); c.translate(x, y + bob);
+  if (hurt > 0 && Math.floor(hurt * 20) % 2 === 0) c.globalAlpha = .45;
+  c.lineWidth = 3; c.strokeStyle = '#000';
+  c.fillStyle = 'rgba(0,0,0,.18)'; c.beginPath(); c.ellipse(0, 0, 30, 7, 0, 0, Math.PI*2); c.fill();
+  const leg = Math.sin(t * 10) * 6;
+  c.fillStyle = '#3a2a6b'; rr(c, -14 + leg*.4, -22, 11, 22, 4); rr(c, 4 - leg*.4, -22, 11, 22, 4);
+  c.fillStyle = '#ff4d5e'; c.beginPath(); c.moveTo(-14,-60); c.quadraticCurveTo(-40 - Math.sin(t*6)*4, -30, -30, -14); c.lineTo(-6,-20); c.closePath(); c.fill(); c.stroke();
+  c.fillStyle = '#3d7cf0'; rr(c, -18, -62, 36, 44, 10);
+  c.fillStyle = '#ffd23f'; rr(c, -18, -32, 36, 7, 3);
+  c.fillStyle = '#ffd9b3'; c.beginPath(); c.arc(0, -82, 22, 0, Math.PI*2); c.fill(); c.stroke();
+  c.fillStyle = '#c9d4e3'; c.beginPath(); c.arc(0, -88, 23, Math.PI*1.05, Math.PI*1.95); c.lineTo(23,-84); c.lineTo(-23,-84); c.closePath(); c.fill(); c.stroke();
+  c.fillStyle = '#ff4d5e'; c.beginPath(); c.moveTo(-3,-110); c.lineTo(3,-122); c.lineTo(9,-108); c.closePath(); c.fill(); c.stroke();
+  c.fillStyle = '#000'; c.beginPath(); c.arc(8, -80, 3, 0, Math.PI*2); c.fill(); c.beginPath(); c.arc(-3, -80, 3, 0, Math.PI*2); c.fill();
+  c.fillStyle = '#ff9aa5'; c.beginPath(); c.arc(14,-73,4,0,Math.PI*2); c.fill();
+  c.save(); c.translate(16, -46); c.rotate(-1.15 + swing * 2.0); drawWeapon(c, wp, 1); c.restore();
+  c.fillStyle = '#ffd9b3'; c.beginPath(); c.arc(16, -46, 7, 0, Math.PI*2); c.fill(); c.stroke();
+  c.restore();
+}
+function drawWeapon(c, wp, sc){
+  c.save(); c.scale(sc, sc); c.lineWidth = 3; c.strokeStyle = '#000';
+  if (wp.id === 'wood') {
+    c.fillStyle = wp.color; rr(c, -4, -wp.len, wp.w, wp.len + 8, 4);
+    c.fillStyle = '#7a4d26'; c.fillRect(-2, -wp.len*0.6, 5, 3); c.fillRect(0, -wp.len*0.3, 4, 3);
+  } else if (wp.id === 'thunder') {
+    c.fillStyle = '#6b4c2a'; rr(c, -3, -wp.len + 20, 6, wp.len, 3);
+    c.shadowColor = wp.glow; c.shadowBlur = 14; c.fillStyle = wp.color;
+    c.beginPath(); c.moveTo(0,-wp.len-10); c.lineTo(10,-wp.len+14); c.lineTo(3,-wp.len+10); c.lineTo(6,-wp.len+24); c.lineTo(-8,-wp.len+6); c.lineTo(-2,-wp.len+8); c.closePath(); c.fill(); c.stroke();
+  } else {
+    c.shadowColor = wp.glow; c.shadowBlur = wp.id === 'bronze' ? 6 : 14; c.fillStyle = wp.color;
+    c.beginPath(); c.moveTo(-wp.w/2, -6); c.lineTo(-wp.w/2, -wp.len + 10); c.lineTo(0, -wp.len - 6); c.lineTo(wp.w/2, -wp.len + 10); c.lineTo(wp.w/2, -6); c.closePath(); c.fill(); c.stroke();
+    c.shadowBlur = 0; c.fillStyle = 'rgba(255,255,255,.55)'; c.fillRect(-1, -wp.len + 6, 2, wp.len - 14);
+    if (wp.id === 'fire') { c.fillStyle = '#ffd23f'; for (let i=0;i<3;i++){ c.beginPath(); c.arc(Math.sin(performance.now()/90+i)*4, -wp.len*0.3 - i*16, 4, 0, Math.PI*2); c.fill(); } }
+    c.fillStyle = '#ffd23f'; rr(c, -12, -8, 24, 6, 3);
+    c.fillStyle = '#5a3a20'; rr(c, -3, -2, 6, 14, 3);
+  }
+  c.restore();
+}
+
+function drawEnemy(e){
+  if (e.kind === 'coin' && e.y < -10) return;
+  ctx.save();
+  ctx.translate(e.x + (e.shakeT ? Math.sin(e.shakeT*80)*4 : 0), e.y);
+  ctx.lineWidth = 3; ctx.strokeStyle = '#000';
+  if (e.kind !== 'rock' && e.kind !== 'coin') { ctx.fillStyle = 'rgba(0,0,0,.18)'; ctx.beginPath(); ctx.ellipse(0, GROUND - e.y, 24, 6, 0, 0, Math.PI*2); ctx.fill(); }
+  const fl = e.hit > 0;
+  if (e.small) ctx.scale(.7, .7);
+  if (e.kind === 'slime' || e.kind === 'bigslime') {
+    if (e.kind === 'bigslime') ctx.scale(1.5, 1.5);
+    const sq = Math.sin(e.t * 8) * 3;
+    ctx.fillStyle = fl ? '#fff' : (e.kind === 'bigslime' ? '#4fa9ff' : '#58d26b');
+    ctx.beginPath(); ctx.moveTo(-28 - sq, 0); ctx.quadraticCurveTo(-30, -44 + sq, 0, -48 + sq); ctx.quadraticCurveTo(30, -44 + sq, 28 + sq, 0); ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = 'rgba(255,255,255,.6)'; ctx.beginPath(); ctx.ellipse(-10, -34, 6, 4, -.5, 0, Math.PI*2); ctx.fill();
+    eyes(-10, -24, 9);
+  } else if (e.kind === 'bat') {
+    const f = Math.sin(e.t * 18) * 14;
+    ctx.fillStyle = fl ? '#fff' : '#9b6bff';
+    ctx.beginPath(); ctx.moveTo(-10,-6); ctx.lineTo(-42,-18 - f); ctx.lineTo(-34,0); ctx.lineTo(-22,-4); ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(10,-6); ctx.lineTo(42,-18 - f); ctx.lineTo(34,0); ctx.lineTo(22,-4); ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.beginPath(); ctx.arc(0, -6, 18, 0, Math.PI*2); ctx.fill(); ctx.stroke();
+    eyes(-8, -10, 7);
+  } else if (e.kind === 'ghost') {
+    ctx.globalAlpha = 0.85; const bob = Math.sin(e.t * 4) * 5;
+    ctx.translate(0, bob - 14);
+    ctx.fillStyle = fl ? '#fff' : '#f2f4ff';
+    ctx.beginPath(); ctx.moveTo(-26, 0); ctx.lineTo(-26, -34); ctx.arc(0, -34, 26, Math.PI, 0); ctx.lineTo(26, 0);
+    for (let i = 0; i < 4; i++) { const x0 = 26 - i*13; ctx.quadraticCurveTo(x0 - 6, 10 + Math.sin(e.t*8+i)*3, x0 - 13, 0); }
+    ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.globalAlpha = 1; ctx.fillStyle = '#000';
+    ctx.beginPath(); ctx.ellipse(-9, -36, 4, 6, 0, 0, Math.PI*2); ctx.fill(); ctx.beginPath(); ctx.ellipse(9, -36, 4, 6, 0, 0, Math.PI*2); ctx.fill();
+    ctx.beginPath(); ctx.ellipse(0, -20, 5, 4, 0, 0, Math.PI*2); ctx.fill();
+  } else if (e.kind === 'chest') {
+    ctx.translate(0, -Math.abs(Math.sin(e.t * 7)) * 18);
+    ctx.fillStyle = fl ? '#fff' : '#b8692e'; rr(ctx, -26, -34, 52, 34, 5);
+    ctx.fillStyle = fl ? '#fff' : '#d07c38'; rr(ctx, -28, -48, 56, 18, 8);
+    ctx.fillStyle = '#ffd23f'; rr(ctx, -6, -38, 12, 12, 3);
+    ctx.strokeStyle = '#ffd23f'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(-26, -30); ctx.lineTo(26, -30); ctx.stroke();
+    ctx.fillStyle = '#fff6b0'; for (let i = 0; i < 3; i++) { const a = e.t * 3 + i * 2.1; ctx.beginPath(); ctx.arc(Math.cos(a) * 36, -40 + Math.sin(a) * 18, 3, 0, Math.PI*2); ctx.fill(); }
+  } else if (e.kind === 'coin') {
+    ctx.scale(Math.abs(Math.cos(e.t * 4)) * .8 + .2, 1);
+    ctx.fillStyle = '#ffd23f'; ctx.beginPath(); ctx.arc(0, 0, 16, 0, Math.PI*2); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#fff3a0'; ctx.beginPath(); ctx.arc(-4, -4, 6, 0, Math.PI*2); ctx.fill();
+  } else if (e.kind === 'ninja') {
+    ctx.fillStyle = fl ? '#fff' : '#3a3a5c'; rr(ctx, -20, -46, 40, 46, 14);
+    ctx.fillStyle = '#ffd9b3'; rr(ctx, -16, -36, 32, 12, 5);
+    ctx.fillStyle = '#ff4d5e'; ctx.fillRect(-20, -44, 40, 6);
+    ctx.beginPath(); ctx.moveTo(20, -42); ctx.lineTo(34 + Math.sin(e.t*12)*4, -48); ctx.lineTo(32, -38); ctx.closePath(); ctx.fill();
+    eyes(-8, -30, 7);
+  } else if (e.kind === 'skel') {
+    ctx.fillStyle = fl ? '#fff' : '#eeeeee';
+    if (e.down > 0) { // くずれた ほね
+      for (const [dx, dy, r] of [[-18,-6,.4],[6,-4,-.3],[20,-8,.9],[-4,-10,1.4]]) { ctx.save(); ctx.translate(dx, dy); ctx.rotate(r); rr(ctx, -12, -3, 24, 6, 3); ctx.restore(); }
+      ctx.beginPath(); ctx.arc(-2, -16, 13, 0, Math.PI*2); ctx.fill(); ctx.stroke();
+    } else {
+      rr(ctx, -4, -40, 8, 26, 3);
+      for (let i = 0; i < 3; i++) rr(ctx, -14, -38 + i*8, 28, 5, 2);
+      rr(ctx, -12, -16, 7, 16, 3); rr(ctx, 5, -16, 7, 16, 3);
+      ctx.beginPath(); ctx.arc(0, -56, 17, 0, Math.PI*2); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#000'; ctx.beginPath(); ctx.arc(-6, -58, 4.5, 0, Math.PI*2); ctx.fill(); ctx.beginPath(); ctx.arc(7, -58, 4.5, 0, Math.PI*2); ctx.fill();
+      ctx.fillRect(-6, -47, 12, 3);
+    }
+  } else if (e.kind === 'bomb') {
+    const pul = 1 + Math.sin(e.t * 10) * .04; ctx.scale(pul, pul);
+    ctx.fillStyle = fl ? '#fff' : '#2c2c34'; ctx.beginPath(); ctx.arc(0, -26, 26, 0, Math.PI*2); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#555'; rr(ctx, -8, -58, 16, 10, 3);
+    ctx.strokeStyle = '#c9a36b'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(0, -58); ctx.quadraticCurveTo(10, -72, 18, -68); ctx.stroke();
+    ctx.fillStyle = Math.floor(e.t * 12) % 2 ? '#ffd23f' : '#ff6a2b'; ctx.beginPath(); ctx.arc(18, -68, 5, 0, Math.PI*2); ctx.fill();
+    ctx.fillStyle = 'rgba(255,255,255,.35)'; ctx.beginPath(); ctx.ellipse(-9, -36, 7, 5, -.5, 0, Math.PI*2); ctx.fill();
+    ctx.strokeStyle = '#000'; eyes(-9, -24, 8);
+  } else if (e.kind === 'rock' && e.bone) {
+    ctx.rotate(-e.t * 9); ctx.fillStyle = fl ? '#fff' : '#f2efe6';
+    rr(ctx, -18, -4, 36, 8, 4);
+    for (const sx of [-18, 18]) for (const sy of [-5, 5]) { ctx.beginPath(); ctx.arc(sx, sy, 6, 0, Math.PI*2); ctx.fill(); ctx.stroke(); }
+  } else if (e.kind === 'rock') {
+    ctx.rotate(-e.t * 8);
+    ctx.fillStyle = fl ? '#fff' : '#8d8d99';
+    ctx.beginPath(); ctx.moveTo(-18, -6); ctx.lineTo(-8, -18); ctx.lineTo(12, -16); ctx.lineTo(20, 2); ctx.lineTo(8, 18); ctx.lineTo(-14, 14); ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(-6, -4); ctx.lineTo(4, 4); ctx.moveTo(6, -10); ctx.lineTo(10, -2); ctx.stroke();
+  } else { // shroom / knight
+    ctx.fillStyle = fl ? '#fff' : '#fff1d6'; rr(ctx, -14, -30, 28, 30, 8);
+    ctx.fillStyle = fl ? '#fff' : (e.kind === 'knight' ? '#7a5cff' : '#ff5a5a');
+    ctx.beginPath(); ctx.ellipse(0, -36, 34, 22, 0, Math.PI, 0); ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#fff'; for (const [dx,dy,r] of [[-14,-44,5],[8,-48,6],[20,-38,4]]) { ctx.beginPath(); ctx.arc(dx,dy,r,0,Math.PI*2); ctx.fill(); }
+    eyes(-8, -18, 7);
+    if (e.kind === 'knight' && e.shield) {
+      ctx.fillStyle = fl ? '#fff' : '#5d7fbf';
+      ctx.beginPath(); ctx.moveTo(-40, -44); ctx.lineTo(-18, -44); ctx.lineTo(-18, -14); ctx.quadraticCurveTo(-29, 2, -40, -14); ctx.closePath(); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#ffd23f'; ctx.beginPath(); ctx.arc(-29, -28, 5, 0, Math.PI*2); ctx.fill();
+    }
+  }
+  ctx.restore();
+}
+function eyes(x, y, gap){
+  ctx.fillStyle = '#000';
+  ctx.beginPath(); ctx.arc(x, y, 4, 0, Math.PI*2); ctx.fill();
+  ctx.beginPath(); ctx.arc(x + gap*2, y, 4, 0, Math.PI*2); ctx.fill();
+  ctx.fillStyle = '#fff';
+  ctx.beginPath(); ctx.arc(x+1, y-1.5, 1.4, 0, Math.PI*2); ctx.fill();
+  ctx.beginPath(); ctx.arc(x + gap*2 + 1, y-1.5, 1.4, 0, Math.PI*2); ctx.fill();
+}
+function drawBoss(b){
+  ctx.save();
+  let sx = b.shakeT ? Math.sin(b.shakeT*80)*5 : 0;
+  if (b.dying) sx = (Math.random()*2-1) * 8;
+  const lunge = b.attackAnim ? Math.sin(b.attackAnim / .5 * Math.PI) * -60 : 0;
+  ctx.translate(b.x + sx + lunge, b.y);
+  if (b.dying) ctx.globalAlpha = Math.max(0, b.dying / 1.6);
+  ctx.lineWidth = 4; ctx.strokeStyle = '#000';
+  ctx.fillStyle = 'rgba(0,0,0,.2)'; ctx.beginPath(); ctx.ellipse(0, 0, 80, 12, 0, 0, Math.PI*2); ctx.fill();
+  const br = Math.sin(b.t * 2) * 3;
+  if (b.def.look === 'skull') { drawSkullKing(b, br); ctx.restore(); return; }
+  const fur = b.hit > 0 ? '#fff' : '#8a5a34', pale = b.hit > 0 ? '#fff' : '#d9a66b';
+  ctx.fillStyle = fur; rr(ctx, -50, -40, 30, 40, 10); rr(ctx, 20, -40, 30, 40, 10);
+  ctx.beginPath(); ctx.ellipse(0, -90 + br, 72, 66, 0, 0, Math.PI*2); ctx.fill(); ctx.stroke();
+  ctx.fillStyle = pale; ctx.beginPath(); ctx.ellipse(0, -76 + br, 42, 40, 0, 0, Math.PI*2); ctx.fill();
+  ctx.fillStyle = fur;
+  for (const ex of [-44, 44]) { ctx.beginPath(); ctx.arc(ex, -196 + br, 18, 0, Math.PI*2); ctx.fill(); ctx.stroke(); }
+  ctx.beginPath(); ctx.arc(0, -168 + br, 52, 0, Math.PI*2); ctx.fill(); ctx.stroke();
+  ctx.fillStyle = pale; ctx.beginPath(); ctx.ellipse(-10, -152 + br, 24, 18, 0, 0, Math.PI*2); ctx.fill(); ctx.stroke();
+  ctx.fillStyle = '#000'; ctx.beginPath(); ctx.ellipse(-12, -160 + br, 8, 6, 0, 0, Math.PI*2); ctx.fill();
+  ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(-34, -190 + br); ctx.lineTo(-16, -182 + br); ctx.moveTo(4, -182 + br); ctx.lineTo(22, -190 + br); ctx.stroke();
+  ctx.beginPath(); ctx.arc(-26, -176 + br, 5, 0, Math.PI*2); ctx.fill(); ctx.beginPath(); ctx.arc(12, -176 + br, 5, 0, Math.PI*2); ctx.fill();
+  ctx.fillStyle = '#ffd23f'; ctx.lineWidth = 3;
+  ctx.beginPath(); ctx.moveTo(-30,-212+br); ctx.lineTo(-30,-238+br); ctx.lineTo(-15,-222+br); ctx.lineTo(0,-244+br); ctx.lineTo(15,-222+br); ctx.lineTo(30,-238+br); ctx.lineTo(30,-212+br); ctx.closePath(); ctx.fill(); ctx.stroke();
+  ctx.fillStyle = fur; ctx.lineWidth = 4;
+  ctx.save(); ctx.translate(-66, -110 + br); ctx.rotate(b.attackAnim ? -1.2 : -.3); rr(ctx, -14, 0, 28, 64, 14); ctx.restore();
+  ctx.save(); ctx.translate(66, -110 + br); ctx.rotate(.3); rr(ctx, -14, 0, 28, 64, 14); ctx.restore();
+  ctx.restore();
+}
+function drawSkullKing(b, br){
+  const fl = b.hit > 0, bone = fl ? '#fff' : '#f2efe6';
+  ctx.fillStyle = fl ? '#fff' : '#5a1f6b'; // マント
+  ctx.beginPath(); ctx.moveTo(-40, -170 + br); ctx.quadraticCurveTo(-110, -60, -90 - Math.sin(b.t*3)*8, 0); ctx.lineTo(90 + Math.sin(b.t*3)*8, 0); ctx.quadraticCurveTo(110, -60, 40, -170 + br); ctx.closePath(); ctx.fill(); ctx.stroke();
+  ctx.fillStyle = fl ? '#fff' : '#ff4d5e'; ctx.beginPath(); ctx.moveTo(-30, -160 + br); ctx.lineTo(30, -160 + br); ctx.lineTo(0, -120 + br); ctx.closePath(); ctx.fill(); ctx.stroke();
+  ctx.fillStyle = bone;
+  rr(ctx, -7, -130 + br, 14, 80, 4);
+  for (let i = 0; i < 4; i++) rr(ctx, -34 + i*2, -122 + i*16 + br, 68 - i*4, 9, 4);
+  rr(ctx, -30, -50, 14, 50, 6); rr(ctx, 16, -50, 14, 50, 6);
+  ctx.save(); ctx.translate(-50, -140 + br); ctx.rotate(b.attackAnim ? -1.4 : -.25); rr(ctx, -7, 0, 14, 70, 6); ctx.restore();
+  ctx.save(); ctx.translate(50, -140 + br); ctx.rotate(.25); rr(ctx, -7, 0, 14, 70, 6);
+  ctx.fillStyle = '#ffd23f'; rr(ctx, -4, 60, 8, 60, 3); ctx.beginPath(); ctx.arc(0, 128, 12, 0, Math.PI*2); ctx.fillStyle = '#9b6bff'; ctx.fill(); ctx.stroke(); ctx.restore();
+  ctx.fillStyle = bone; ctx.beginPath(); ctx.arc(0, -196 + br, 46, 0, Math.PI*2); ctx.fill(); ctx.stroke();
+  rr(ctx, -26, -166 + br, 52, 22, 6);
+  ctx.fillStyle = '#000';
+  for (const ex of [-17, 17]) { ctx.beginPath(); ctx.ellipse(ex, -200 + br, 11, 13, 0, 0, Math.PI*2); ctx.fill(); }
+  ctx.fillStyle = '#ff4d5e'; for (const ex of [-17, 17]) { ctx.beginPath(); ctx.arc(ex, -198 + br, 3.5 + Math.sin(b.t*6), 0, Math.PI*2); ctx.fill(); }
+  ctx.fillStyle = '#000'; ctx.beginPath(); ctx.moveTo(0, -186 + br); ctx.lineTo(-5, -176 + br); ctx.lineTo(5, -176 + br); ctx.closePath(); ctx.fill();
+  ctx.lineWidth = 2; for (let i = -2; i <= 2; i++) { ctx.beginPath(); ctx.moveTo(i*9, -166 + br); ctx.lineTo(i*9, -146 + br); ctx.stroke(); }
+  ctx.lineWidth = 3; ctx.fillStyle = '#ffd23f';
+  ctx.beginPath(); ctx.moveTo(-36,-232+br); ctx.lineTo(-36,-262+br); ctx.lineTo(-18,-244+br); ctx.lineTo(0,-270+br); ctx.lineTo(18,-244+br); ctx.lineTo(36,-262+br); ctx.lineTo(36,-232+br); ctx.closePath(); ctx.fill(); ctx.stroke();
+  ctx.fillStyle = '#4fa9ff'; ctx.beginPath(); ctx.arc(0, -246 + br, 5, 0, Math.PI*2); ctx.fill();
+}
+function drawNote(n){ // 武器の しらせ（左わき・ゲームは 止めない）
+  const wp = WEAPONS[n.idx], t = n.t, bw = 300, bh = 74;
+  const off = t < .25 ? -(bw + 20) * (1 - t / .25) ** 2 : t > n.max - .3 ? -(bw + 20) * ((t - (n.max - .3)) / .3) ** 2 : 0;
+  ctx.save(); ctx.translate(12 + off, 104);
+  ctx.fillStyle = 'rgba(20,12,40,.9)'; ctx.strokeStyle = wp.glow; ctx.lineWidth = 3;
+  ctx.shadowColor = wp.glow; ctx.shadowBlur = 12 + Math.sin(t * 10) * 6;
+  ctx.beginPath(); if (ctx.roundRect) ctx.roundRect(0, 0, bw, bh, 12); else ctx.rect(0, 0, bw, bh); ctx.fill(); ctx.stroke();
+  ctx.shadowBlur = 0;
+  ctx.save(); ctx.translate(34, 64); ctx.rotate(.75 + Math.sin(t * 6) * .08); drawWeapon(ctx, wp, .62); ctx.restore();
+  ctx.textAlign = 'left';
+  ctx.font = `800 13px ${FONT}`; ctx.fillStyle = '#ffd23f'; ctx.fillText('NEW！ あたらしい ぶき', 78, 22);
+  ctx.font = `800 24px ${FONT}`; ctx.lineWidth = 5; ctx.strokeStyle = '#000'; ctx.strokeText(wp.name, 78, 48); ctx.fillStyle = wp.glow; ctx.fillText(wp.name, 78, 48);
+  ctx.font = `800 12px ${FONT}`; ctx.fillStyle = '#fff'; ctx.fillText(`ひっさつ：${wp.sp}`, 78, 66);
+  if (t < 1) { ctx.globalAlpha = 1 - t; ctx.fillStyle = '#fff'; const gx = t * (bw + 80) - 40; ctx.fillRect(gx, 2, 14, bh - 4); ctx.globalAlpha = 1; }
+  ctx.restore();
+}
+function drawBossUI(b){
+  drawWordBox(W/2, 140, b.word, true, 34, b.shakeT, true);
+  const bw = 300, bx = W/2 - bw/2, by = 22;
+  ctx.fillStyle = '#000'; ctx.fillRect(bx-4, by-4, bw+8, 22);
+  ctx.fillStyle = '#5a1020'; ctx.fillRect(bx, by, bw, 14);
+  ctx.fillStyle = '#ff4d5e'; ctx.fillRect(bx, by, bw * (b.hp / b.def.lines.length), 14);
+  ctx.font = `800 12px ${FONT}`; ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; ctx.fillText(b.def.name, W/2, by + 11);
+  const r = b.atk / b.atkMax;
+  ctx.fillStyle = '#000'; ctx.fillRect(bx - 2, 154, bw + 4, 14);
+  ctx.fillStyle = r < .3 ? '#ff4d5e' : '#ffd23f'; ctx.fillRect(bx, 156, bw * r, 10);
+  ctx.font = `800 13px ${FONT}`; outline('ボスの こうげきまで', W/2, 186, r < .3 ? '#ff4d5e' : '#fff');
+}
+function drawWordBox(cx, cy, w, focused, size, shakeT, wide, fade = 1, label = ''){
+  const units = w.units;
+  ctx.save();
+  if (shakeT) ctx.translate(Math.sin(shakeT * 90) * 5, 0);
+  ctx.textBaseline = 'alphabetic'; ctx.textAlign = 'left';
+  ctx.font = `800 ${size}px ${FONT}`;
+  const kanaW = units.map(u => ctx.measureText(u.kana).width);
+  const totalK = kanaW.reduce((a,b)=>a+b,0);
+  const rs = Math.round(size * 0.62);
+  ctx.font = `800 ${rs}px ${MONO}`;
+  const roma = units.map((u,i) => {
+    if (u.space) return {done:'', rest:' '};
+    if (i < w.idx) return {done: guideOf(u,''), rest:''};
+    if (i === w.idx) { const g = guideOf(u, w.buf); return {done: w.buf, rest: g.slice(w.buf.length)}; }
+    return {done:'', rest: guideOf(u, '')};
+  });
+  const totalR = ctx.measureText(roma.map(r => r.done + r.rest).join('')).width;
+  const bw = Math.max(totalK, totalR) + 28, bh = size + rs + 24;
+  const bx = cx - bw/2, by = cy - bh;
+  ctx.fillStyle = focused ? 'rgba(255,250,230,.97)' : 'rgba(255,255,255,.88)';
+  ctx.strokeStyle = focused ? '#ff4d5e' : '#000'; ctx.lineWidth = focused ? 4 : 3;
+  ctx.beginPath(); if (ctx.roundRect) ctx.roundRect(bx, by, bw, bh, 12); else ctx.rect(bx,by,bw,bh); ctx.fill(); ctx.stroke();
+  if (!wide) { ctx.fillStyle = focused ? '#ff4d5e' : '#000'; ctx.beginPath(); ctx.moveTo(cx-8, by+bh); ctx.lineTo(cx, by+bh+10); ctx.lineTo(cx+8, by+bh); ctx.fill(); }
+  if (label) {
+    ctx.font = `800 12px ${FONT}`; const lw = ctx.measureText(label).width + 12;
+    ctx.fillStyle = label === 'たて' ? '#5d7fbf' : '#d07c38'; ctx.strokeStyle = '#000'; ctx.lineWidth = 2;
+    ctx.beginPath(); if (ctx.roundRect) ctx.roundRect(bx - 6, by - 10, lw, 18, 6); else ctx.rect(bx - 6, by - 10, lw, 18); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#fff'; ctx.fillText(label, bx, by + 4);
+  }
+  ctx.font = `800 ${size}px ${FONT}`;
+  let x = cx - totalK/2; const ky = by + size + 4;
+  units.forEach((u,i) => {
+    ctx.globalAlpha = i < w.idx ? 1 : fade;
+    ctx.fillStyle = i < w.idx ? 'rgba(27,20,48,.28)' : (i === w.idx && focused ? '#ff4d5e' : '#1b1430');
+    ctx.fillText(u.kana, x, ky); x += kanaW[i];
+    ctx.globalAlpha = 1;
+  });
+  ctx.font = `800 ${rs}px ${MONO}`;
+  x = cx - totalR/2; const ry = ky + rs + 5;
+  for (const r of roma) {
+    ctx.fillStyle = '#ff7a1a'; ctx.fillText(r.done, x, ry); x += ctx.measureText(r.done).width;
+    ctx.globalAlpha = fade; ctx.fillStyle = '#6b6488'; ctx.fillText(r.rest, x, ry); x += ctx.measureText(r.rest).width; ctx.globalAlpha = 1;
+  }
+  ctx.restore();
+}
+function drawParts(){
+  for (const p of G.parts) {
+    if (p.delay) continue;
+    const k = p.life / p.max;
+    ctx.save();
+    if (p.type === 'dot') { ctx.globalAlpha = k; ctx.fillStyle = p.color; ctx.beginPath(); ctx.arc(p.x, p.y, p.size, 0, Math.PI*2); ctx.fill(); }
+    if (p.type === 'bolt') {
+      ctx.globalAlpha = k; ctx.strokeStyle = p.color; ctx.lineWidth = 5; ctx.shadowColor = p.color; ctx.shadowBlur = 12;
+      const t = 1 - k, hx = p.x + (p.tx - p.x) * t, hy = p.y + (p.ty - p.y) * t;
+      ctx.beginPath(); ctx.moveTo(hx - (p.tx-p.x)*.15, hy - (p.ty-p.y)*.15); ctx.lineTo(hx, hy); ctx.stroke();
+      ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(hx, hy, 5, 0, Math.PI*2); ctx.fill();
+    }
+    if (p.type === 'ring') { ctx.globalAlpha = k; ctx.strokeStyle = p.color; ctx.lineWidth = 6*k + 1; ctx.beginPath(); ctx.arc(p.x, p.y, p.r * (1-k) + 10, 0, Math.PI*2); ctx.stroke(); }
+    if (p.type === 'slash') {
+      ctx.globalAlpha = Math.min(1, k*1.6); ctx.translate(p.x, p.y); ctx.rotate(p.ang);
+      ctx.fillStyle = p.color; ctx.shadowColor = '#fff'; ctx.shadowBlur = 16; const L = p.len * (1.2 - k*.4);
+      ctx.beginPath(); ctx.moveTo(-L/2, 0); ctx.quadraticCurveTo(0, -14, L/2, 0); ctx.quadraticCurveTo(0, 5, -L/2, 0); ctx.fill();
+    }
+    if (p.type === 'flame') { ctx.globalAlpha = k; ctx.fillStyle = k > .6 ? '#fff3a0' : k > .3 ? '#ffb02e' : '#ff4d1e';
+      ctx.beginPath(); ctx.arc(p.x, p.y, p.size * k + 2, 0, Math.PI*2); ctx.fill(); }
+    if (p.type === 'lightning') {
+      ctx.globalAlpha = k; ctx.strokeStyle = '#fffbd0'; ctx.shadowColor = '#9fdcff'; ctx.shadowBlur = 20; ctx.lineWidth = 6;
+      ctx.beginPath(); let x = p.x, y = 0; ctx.moveTo(x, y);
+      while (y < p.y) { y += 30; x += Math.random()*40 - 20; ctx.lineTo(x, Math.min(y, p.y)); } ctx.stroke();
+    }
+    if (p.type === 'pillar') {
+      ctx.globalAlpha = k; const g = ctx.createLinearGradient(p.x-50,0,p.x+50,0);
+      g.addColorStop(0,'rgba(159,244,255,0)'); g.addColorStop(.5,'rgba(255,255,255,.95)'); g.addColorStop(1,'rgba(159,244,255,0)');
+      ctx.fillStyle = g; ctx.fillRect(p.x - 50, 0, 100, p.y + 30);
+    }
+    ctx.restore();
+  }
+}
+function drawFloats(){
+  for (const f of G.floats) {
+    const k = f.life / f.max;
+    ctx.save(); ctx.globalAlpha = Math.min(1, k * 1.5);
+    ctx.font = `800 ${f.size * (1 + (1-k) * 0.4)}px ${FONT}`; ctx.textAlign = 'center';
+    ctx.lineWidth = 5; ctx.strokeStyle = '#000'; ctx.strokeText(f.text, f.x, f.y);
+    ctx.fillStyle = f.color; ctx.fillText(f.text, f.x, f.y);
+    ctx.restore();
+  }
+}
+function heart(x, y, on){
+  ctx.save(); ctx.translate(x, y); ctx.scale(1.1, 1.1);
+  ctx.beginPath(); ctx.moveTo(0, 6); ctx.bezierCurveTo(-14, -4, -8, -14, 0, -6); ctx.bezierCurveTo(8, -14, 14, -4, 0, 6);
+  ctx.fillStyle = on ? '#ff4d5e' : '#3b2540'; ctx.fill(); ctx.lineWidth = 2.5; ctx.strokeStyle = '#000'; ctx.stroke(); ctx.restore();
+}
+function drawHUD(){
+  ctx.save();
+  for (let i = 0; i < G.maxHp; i++) heart(24 + i*30, 26, i < G.hp);
+  ctx.textAlign = 'left'; ctx.font = `800 18px ${FONT}`;
+  outline(`Lv ${G.lv}`, 14, 66, '#fff');
+  const ex = (G.kills % LV_STEP) / LV_STEP;
+  ctx.fillStyle = '#000'; ctx.fillRect(70, 54, 104, 14); ctx.fillStyle = '#5ec8f2'; ctx.fillRect(72, 56, 100*ex, 10);
+  ctx.font = `800 15px ${FONT}`; outline(`ぶき：${curW().name}`, 14, 92, curW().glow);
+  ctx.textAlign = 'right'; ctx.font = `800 28px ${FONT}`; outline(G.score.toLocaleString(), W - 16, 38, '#fff');
+  ctx.font = `800 13px ${FONT}`; outline('スコア', W - 16, 56, '#ffd23f');
+  if (G.combo >= 3) {
+    ctx.textAlign = 'center'; const s = 28 + Math.min(G.combo, 60) * 0.3;
+    ctx.font = `800 ${s}px ${FONT}`; outline(`${G.combo}`, HERO_X, GROUND - 150, G.combo >= 30 ? '#ff4d5e' : '#ffd23f');
+    ctx.font = `800 14px ${FONT}`; outline('コンボ', HERO_X, GROUND - 132, '#fff');
+  }
+  const gx = 14, gy = H - 34, gw = 230, full = G.gauge >= 100;
+  ctx.fillStyle = '#000'; ctx.fillRect(gx - 3, gy - 3, gw + 6, 22);
+  ctx.fillStyle = '#3a2a6b'; ctx.fillRect(gx, gy, gw, 16);
+  ctx.fillStyle = full ? (Math.floor(G.t * 6) % 2 ? '#ffd23f' : '#ff4d5e') : '#ffb02e'; ctx.fillRect(gx, gy, gw * G.gauge / 100, 16);
+  ctx.textAlign = 'left'; ctx.font = `800 14px ${FONT}`;
+  outline(full ? 'スペースキーで ひっさつわざ！' : 'ひっさつゲージ', gx + 2, gy - 8, full ? '#ffd23f' : '#fff');
+  if (G.phase === 'walk') { ctx.textAlign = 'center'; ctx.font = `800 15px ${FONT}`;
+    if (G.mode === 'rush') outline(`ラッシュ！ のこり ${Math.ceil(G.modeT)} びょう`, W/2, 30, '#ff4d5e');
+    else if (G.mode === 'bonus') outline(`ボーナスタイム のこり ${Math.ceil(G.modeT)} びょう`, W/2, 30, '#ffd23f');
+    else outline(`${ST().name}　ボスまで あと ${Math.max(0, ST().bossAfter - G.sk)} たい`, W/2, 30, '#fff'); }
+  if (G.dark > 0 && G.phase === 'walk') { ctx.textAlign = 'center'; ctx.font = `800 14px ${FONT}`; outline(`くらやみ のこり ${Math.ceil(G.dark)} びょう`, W/2, 52, '#bfa8ff'); }
+  ctx.restore();
+}
+function drawSpecial(){
+  const sp = G.sp;
+  ctx.save();
+  ctx.fillStyle = 'rgba(8,4,24,.62)'; ctx.fillRect(0,0,W,H);
+  ctx.strokeStyle = 'rgba(255,255,255,.12)'; ctx.lineWidth = 3;
+  for (let i = 0; i < 40; i++) { const a = i / 40 * Math.PI * 2 + G.t; ctx.beginPath(); ctx.moveTo(W/2 + Math.cos(a)*200, H/2 + Math.sin(a)*120); ctx.lineTo(W/2 + Math.cos(a)*700, H/2 + Math.sin(a)*500); ctx.stroke(); }
+  ctx.textAlign = 'center'; ctx.font = `800 22px ${FONT}`;
+  outline('ひっさつわざ！　１回も まちがえずに 打て！', W/2, 170, '#ffd23f');
+  if (!sp.end) {
+    drawWordBox(W/2, 310, sp.word, true, 44, 0, true);
+    const r = sp.t / sp.max; ctx.fillStyle = '#000'; ctx.fillRect(W/2 - 152, 330, 304, 16);
+    ctx.fillStyle = r < .3 ? '#ff4d5e' : '#5ec8f2'; ctx.fillRect(W/2 - 150, 332, 300 * r, 12);
+  }
+  ctx.restore();
+}
+function drawBanner(b){
+  ctx.save(); ctx.textAlign = 'center';
+  const pop = 1 + Math.max(0, (b.t - (b.small ? 1.0 : 1.4))) * 2;
+  ctx.globalAlpha = Math.min(1, b.t * 3);
+  ctx.translate(W/2, b.small ? 260 : 250); ctx.scale(pop, pop);
+  ctx.font = `800 ${b.small ? 38 : 54}px ${FONT}`; ctx.lineWidth = 8; ctx.strokeStyle = '#000'; ctx.strokeText(b.text, 0, 0);
+  ctx.fillStyle = '#ffd23f'; ctx.fillText(b.text, 0, 0);
+  if (b.sub) { ctx.font = `800 20px ${FONT}`; ctx.lineWidth = 5; ctx.strokeText(b.sub, 0, 34); ctx.fillStyle = '#fff'; ctx.fillText(b.sub, 0, 34); }
+  ctx.restore();
+}
+/* =========================================================
+   画面の切り替え・ハイスコア・ぶきずかん
+   ========================================================= */
+const $ = id => document.getElementById(id);
+const OVS = ['ovTitle','ovRank','ovBook','ovPause','ovResult'];
+function show(id){ for (const o of OVS) $(o).classList.toggle('show', o === id); }
+$('name').value = store.get('kotoba_name', '');
+$('name').addEventListener('change', () => store.set('kotoba_name', $('name').value.trim()));
+
+function startGame(){
+  Snd.init(); SFX.ui();
+  store.set('kotoba_name', $('name').value.trim());
+  newGame(); state = 'play'; show(null);
+  startStage(0);
+}
+function pause(){ state = 'pause'; show('ovPause'); }
+function resume(){ state = G && G.sp ? 'special' : 'play'; show(null); }
+function toTitle(){ state = 'title'; G = null; show('ovTitle'); }
+function endGame(clear){
+  state = 'result';
+  const mins = Math.max(G.playTime / 60, 1/60);
+  const acc = G.hits + G.misses ? G.hits / (G.hits + G.misses) : 0;
+  const rec = { name: $('name').value.trim() || 'ななしの ゆうしゃ', score: G.score, acc: Math.round(acc*1000)/10,
+    kpm: Math.round(G.hits / mins), combo: G.maxCombo, weapon: curW().name, clear, stage: G.stage + 1,
+    date: new Date().toLocaleDateString('ja-JP'), id: Date.now() };
+  const list = store.get('kotoba_scores_v1', []); list.push(rec); list.sort((a,b) => b.score - a.score);
+  const top = list.slice(0, 10); store.set('kotoba_scores_v1', top);
+  const rank = top.findIndex(r => r.id === rec.id);
+  $('resTitle').textContent = clear ? 'ぜんステージ クリア！' : `ゲームオーバー（ステージ ${G.stage + 1}）`;
+  $('resScore').textContent = rec.score.toLocaleString();
+  $('resRank').textContent = rank === 0 ? '🏆 じこベスト！' : rank > 0 ? `（${rank+1}位）` : '';
+  $('resAcc').textContent = rec.acc + '%'; $('resKpm').textContent = rec.kpm;
+  $('resCombo').textContent = rec.combo; $('resWeapon').textContent = rec.weapon;
+  lastRecId = rec.id; show('ovResult');
+}
+function esc(s){ return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+function renderRank(){
+  const list = store.get('kotoba_scores_v1', []), t = $('rankTbl');
+  if (!list.length) { t.innerHTML = '<tr><td style="padding:24px">まだ きろくが ないよ。あそんでみよう！</td></tr>'; return; }
+  t.innerHTML = '<tr><th>じゅんい</th><th>なまえ</th><th>スコア</th><th>せいかくさ</th><th>1分</th><th>コンボ</th><th>ぶき</th><th>ステージ</th><th>ひづけ</th></tr>' +
+    list.map((r,i) => `<tr class="${r.id===lastRecId?'me':''}"><td>${i+1}</td><td>${esc(r.name)}</td><td><b>${r.score.toLocaleString()}</b>${r.clear?' ★':''}</td><td>${r.acc}%</td><td>${r.kpm}</td><td>${r.combo}</td><td>${esc(r.weapon)}</td><td>${esc(r.stage || 1)}</td><td>${esc(r.date)}</td></tr>`).join('');
+}
+function renderBook(){
+  const grid = $('bookGrid'); grid.innerHTML = '';
+  WEAPONS.forEach((wp) => {
+    const has = book.includes(wp.id);
+    const d = document.createElement('div'); d.className = 'wcard' + (has ? '' : ' lock');
+    const c = document.createElement('canvas'); c.width = 400; c.height = 220;
+    const cx = c.getContext('2d'); cx.scale(2, 2);
+    cx.translate(48, 80); cx.rotate(-1.2);
+    if (!has) cx.filter = 'brightness(0) invert(.25)';
+    drawWeapon(cx, wp, 1.35);
+    d.appendChild(c);
+    const b = document.createElement('b'); b.textContent = has ? wp.name : '？？？'; d.appendChild(b);
+    const s = document.createElement('small'); s.textContent = has ? `ひっさつ：${wp.sp}` : 'まだ 手に入れていない'; d.appendChild(s);
+    if (has) d.addEventListener('click', () => { Snd.init(); wp.tick(1); setTimeout(() => wp.tick(1.12), 110); setTimeout(() => wp.kill(1), 260); });
+    grid.appendChild(d);
+  });
+}
+
+$('bStart').onclick = startGame;
+$('bRank').onclick = () => { Snd.init(); SFX.ui(); renderRank(); show('ovRank'); };
+$('bBook').onclick = () => { Snd.init(); SFX.ui(); renderBook(); show('ovBook'); };
+document.querySelectorAll('[data-back]').forEach(b => b.onclick = () => { SFX.ui(); show('ovTitle'); });
+$('bResume').onclick = resume;
+$('bQuit').onclick = toTitle;
+$('bAgain').onclick = startGame;
+$('bToTitle').onclick = toTitle;
+$('volRange').value = Snd.vol;
+$('volRange').oninput = (e) => { Snd.init(); Snd.setVol(+e.target.value); };
+$('bMute').textContent = Snd.muted ? '🔇' : '🔊';
+$('bMute').onclick = () => { Snd.init(); $('bMute').textContent = Snd.toggleMute() ? '🔇' : '🔊'; };
+window.addEventListener('blur', () => { if (state === 'play' || state === 'special') pause(); });
+
+let last = performance.now();
+function loop(now){
+  const dt = Math.min(0.05, (now - last) / 1000); last = now;
+  update(dt); draw();
+  requestAnimationFrame(loop);
+}
+requestAnimationFrame(loop);
+
+// 検品用
+window.__kotoba = { parseWord, feedKey, pickKind0, startStage, giveWeapon, WORDS, STAGES, get G(){ return G; }, get state(){ return state; } };
+</script>
+</body>
+</html>
