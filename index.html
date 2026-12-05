@@ -77,6 +77,8 @@
     <h1>ことばの剣</h1>
     <p class="sub">ことばを打って、まものを たおそう！</p>
     <div class="row"><button class="btn" id="bStart">はじめる（Enter）</button></div>
+    <div class="row" id="ngRow" style="display:none"><button class="btn" id="bNg" style="background:#ffd23f">⚔ つよくて ニューゲーム</button></div>
+    <p class="note" id="ngNote" style="display:none;margin-top:0"></p>
     <div class="row" style="margin-top:8px">
       <button class="btn s" id="bRank">ハイスコア</button>
       <button class="btn s" id="bBook">ぶきずかん</button>
@@ -107,6 +109,7 @@
 
   <div class="ov" id="ovResult"><div class="panel">
     <div class="big" id="resTitle">ゲームオーバー</div>
+    <div id="resNg" style="display:none;font-size:18px;font-weight:800;color:#ffd23f;margin:2px 0 6px"></div>
     <div style="font-size:20px">スコア <b id="resScore" style="font-size:40px;color:#fff">0</b> <span id="resRank"></span></div>
     <div class="stats">
       <div class="stat"><b id="resAcc">0%</b><span>せいかくさ</span></div>
@@ -578,6 +581,10 @@ const STAGES = [
       lines:['ついに きたか ゆうしゃよ','わたしが まものの おう','ことばを うばって やる','おまえの ことばも おわりだ','なぜ ことばが とまらない','ことばの ちから おそるべし','さいごまで うって こい','これで おわりだ'] } },
 ];
 const ST = () => STAGES[G.stage];
+// つよくて ニューゲーム：ぜんステージ クリアで 2しゅうめが あそべる。ぶき・レベル・ハートは そのまま、てきは はやく・ボスは つよく
+const NG_KEY = 'kotoba_ng_v1';
+const lapMul = () => G && G.lap > 1 ? Math.min(1.6, 1 + 0.2 * (G.lap - 1)) : 1; // 2しゅうめ 1.2ばい → 3しゅうめ 1.4ばい → 4しゅうめから 1.6ばい
+const lapTag = () => G && G.lap > 1 ? `${G.lap}しゅうめ　` : '';
 let state = 'title';
 let G = null;
 let book = store.get('kotoba_weapons_v1', ['wood']);
@@ -585,7 +592,7 @@ let titleT = 0, lastRecId = null;
 
 function newGame(){
   G = { t:0, scroll:0, score:0, combo:0, maxCombo:0, hits:0, misses:0, playTime:0,
-    hp:5, maxHp:5, lv:1, kills:0, weapon:0, gauge:0,
+    hp:5, maxHp:5, lv:1, kills:0, k0:0, lap:1, weapon:0, gauge:0,
     enemies:[], parts:[], floats:[], target:null, spawnT:0.6,
     shake:0, hitstop:0, flash:0, flashColor:'#fff', swing:0, heroHurt:0,
     phase:'walk', mode:'normal', modeT:0, evIdx:0, chestN:0, lastKinds:[],
@@ -619,7 +626,7 @@ function addEnemy(kind, text, o = {}){
   if (row > 2 && !o.force) return null;                    // 空いている段が ないときは 出さない
   row = Math.min(row, 2);
   const e = Object.assign({ kind, lane, row, word:parseWord(text), x: W + 50, y: sy,
-    vx: -(40 + Math.min(G.kills, 80) * 1.1 + Math.random()*8) * Math.max(.55, Math.min(1, 5 / parseWord(text).units.length)), vy:0, t:Math.random()*10, hit:0, kb:0, shakeT:0, dead:false, enter:true, fade:1 }, o);
+    vx: -(40 + Math.min(G.kills - G.k0, 80) * 1.1 + Math.random()*8) * lapMul() * Math.max(.55, Math.min(1, 5 / parseWord(text).units.length)), vy:0, t:Math.random()*10, hit:0, kb:0, shakeT:0, dead:false, enter:true, fade:1 }, o);
   G.enemies.push(e); return e;
 }
 const UP = { bat:64, coin:40, rock:34, bigslime:110, chest:62, ghost:90, skel:94, bomb:72, penguin:80, snowman:110, snowball:44, golem:150, fireball:56, magma:110, dkid:128, jelly:74, crab:66, shark:72, tako:104, bird:60, kumo:66, mummy:96, scorp:56, monkey:84, plant:110, ufo:60, alien:84 };
@@ -695,7 +702,7 @@ function runEvent(ev){
 }
 function spawnBoss(){
   G.phase = 'boss'; G.dark = 0; G.blizzard = 0; G.quake = 0; G.current = 0;
-  const def = ST().boss, d = G.stage / 9; // ステージが すすむほど ボスが つよくなる
+  const def = ST().boss, d = Math.min(1.2, G.stage / 9 + 0.25 * (G.lap - 1)); // ステージが すすむほど・しゅうを かさねるほど ボスが つよくなる
   const atk = Math.round((16 - 6 * d) * 10) / 10;  // こうげきまでの じかん 16びょう → 10びょう
   G.boss = { def, x:W + 160, tx:740, y:GROUND, line:0, word:parseWord(def.lines[0]), hp:def.lines.length,
     atkMax:atk, atk, rockT:3.5 - d, throws:0, hit:0, t:0, dying:0, shakeT:0, attackAnim:0, lv:d };
@@ -715,7 +722,7 @@ window.addEventListener('keydown', (e) => {
     e.preventDefault(); return;
   }
   if (e.key === ' ' || e.key === 'Backspace') e.preventDefault();
-  if (state === 'title' || state === 'result') { if (e.key === 'Enter') startGame(); return; }
+  if (state === 'title' || state === 'result') { if (e.key === 'Enter') { if (state === 'result') $('bAgain').onclick(); else startGame(); } return; }
   if (state === 'pause') { if (e.key === 'Escape') resume(); return; }
   if (e.key === 'Escape' && (state === 'play' || state === 'special')) { pause(); return; }
   if (e.metaKey || e.ctrlKey || e.altKey) return;
@@ -928,7 +935,7 @@ function startStage(i){
   G.stage = i; G.sk = 0; G.evIdx = 0; G.phase = 'walk'; G.mode = 'normal'; G.spawnT = 1.0;
   G.enemies = []; G.target = null; G.dark = 0; G.blizzard = 0; G.quake = 0; G.current = 0; G.ink = 0; G.lastKinds = [];
   if (i > 0) { G.hp = Math.min(G.maxHp, G.hp + 2); G.flash = .5; G.flashColor = '#fff'; }
-  G.banner = { text:STAGES[i].name, sub:STAGES[i].sub + (i > 0 ? '　たいりょく 2 かいふく' : ''), t:2.2 };
+  G.banner = { text:lapTag() + STAGES[i].name, sub:STAGES[i].sub + (i > 0 ? '　たいりょく 2 かいふく' : G.lap > 1 ? '　てきが はやいぞ！' : ''), t:2.2 };
 }
 function bossLineDone(){
   const b = G.boss; if (!b || b.dying) return;
@@ -1058,7 +1065,7 @@ function update(dt){
       const roomy = !G.enemies.some(e => !e.dead && !e.harmless && e.x > W - 190); // 前の てきと 間を あける
       if (G.spawnT <= 0 && alive < maxAlive && roomy) {
         spawnEnemy();
-        G.spawnT = Math.max(0.9, 2.2 - G.kills * 0.04) * (0.8 + Math.random()*0.4);
+        G.spawnT = Math.max(0.9, 2.2 - (G.kills - G.k0) * 0.04) * (0.8 + Math.random()*0.4) / Math.sqrt(lapMul());
       }
     }
   }
@@ -1125,7 +1132,7 @@ function update(dt){
       if (Math.random() < .5) burst(b.x + (Math.random()*120-60), b.y - Math.random()*180, ['#ffd23f','#ff6a2b','#fff'][Math.floor(Math.random()*3)], 4, 200, 5);
       G.shake = 6;
       if (b.dying <= 0) {
-        G.boss = null; SFX.clear(); G.score += G.hp * 200 + 1000; giveWeapon(b.def.reward);
+        G.boss = null; SFX.clear(); G.score += G.hp * 200 + 1000; if (b.def.reward > G.weapon) giveWeapon(b.def.reward);
         const last = G.stage >= STAGES.length - 1;
         G.phase = last ? 'end' : 'trans'; G.transT = 3.4; G.enemies = []; G.target = null;
         G.banner = last ? { text:'ぜんステージ クリア！', sub:'きみは ほんものの ことばの ゆうしゃだ！', t:3.2 }
@@ -2155,7 +2162,7 @@ function drawHUD(){
   if (G.phase === 'walk') { ctx.textAlign = 'center'; ctx.font = `800 15px ${FONT}`;
     if (G.mode === 'rush') outline(`ラッシュ！ のこり ${Math.ceil(G.modeT)} びょう`, W/2, 30, '#ff4d5e');
     else if (G.mode === 'bonus') outline(`ボーナスタイム のこり ${Math.ceil(G.modeT)} びょう`, W/2, 30, '#ffd23f');
-    else outline(`${ST().name}　ボスまで あと ${Math.max(0, ST().bossAfter - G.sk)} たい`, W/2, 30, '#fff'); }
+    else outline(`${lapTag()}${ST().name}　ボスまで あと ${Math.max(0, ST().bossAfter - G.sk)} たい`, W/2, 30, '#fff'); }
   if (G.blizzard > 0 && G.phase === 'walk') { ctx.textAlign = 'center'; ctx.font = `800 14px ${FONT}`; outline(`${G.sand ? 'すなあらし' : 'ふぶき'} のこり ${Math.ceil(G.blizzard)} びょう（ひらがなを よんで 打とう）`, W/2, 52, '#e0f7ff'); }
   if (G.quake > 0 && G.phase === 'walk') { ctx.textAlign = 'center'; ctx.font = `800 14px ${FONT}`; outline(`${G.quakeProj === 'bolt' ? 'かみなり' : G.quakeProj === 'star' ? 'いんせき' : 'じしん'} のこり ${Math.ceil(G.quake)} びょう`, W/2, 52, '#ffb02e'); }
   if (G.current > 0 && G.phase === 'walk') { ctx.textAlign = 'center'; ctx.font = `800 14px ${FONT}`; outline(`うずしお のこり ${Math.ceil(G.current)} びょう`, W/2, 52, '#b8fff4'); }
@@ -2232,26 +2239,46 @@ function show(id){ for (const o of OVS) $(o).classList.toggle('show', o === id);
 $('name').value = store.get('kotoba_name', '');
 $('name').addEventListener('change', () => store.set('kotoba_name', $('name').value.trim()));
 
-function startGame(){
+function startGame(ng){
   Snd.init(); SFX.ui();
   store.set('kotoba_name', $('name').value.trim());
-  newGame(); state = 'play'; show(null);
+  newGame();
+  const sv = ng === true ? store.get(NG_KEY, null) : null;
+  if (sv) { // ぶき・レベル・ハートを ひきつぐ
+    G.lap = sv.lap; G.weapon = Math.min(WEAPONS.length - 1, sv.weapon | 0); G.lv = Math.max(1, sv.lv | 0);
+    G.kills = G.k0 = (G.lv - 1) * LV_STEP;
+    G.maxHp = G.hp = Math.min(10, 5 + Math.floor((G.lv - 1) / 4));
+  }
+  state = 'play'; show(null);
   startStage(0);
+}
+function updateNg(){ // タイトルの「つよくて ニューゲーム」
+  const sv = store.get(NG_KEY, null);
+  $('ngRow').style.display = sv ? '' : 'none'; $('ngNote').style.display = sv ? '' : 'none';
+  if (sv) { $('bNg').textContent = `⚔ つよくて ニューゲーム（${sv.lap}しゅうめ）`;
+    $('ngNote').textContent = `${WEAPONS[Math.min(WEAPONS.length - 1, sv.weapon | 0)].name}・Lv ${sv.lv} の まま スタート。てきは はやいぞ！`; }
 }
 function pause(){ state = 'pause'; show('ovPause'); }
 function resume(){ state = G && G.sp ? 'special' : 'play'; show(null); }
-function toTitle(){ state = 'title'; G = null; show('ovTitle'); }
+function toTitle(){ state = 'title'; G = null; updateNg(); show('ovTitle'); }
 function endGame(clear){
   state = 'result';
   const mins = Math.max(G.playTime / 60, 1/60);
   const acc = G.hits + G.misses ? G.hits / (G.hits + G.misses) : 0;
   const rec = { name: $('name').value.trim() || 'ななしの ゆうしゃ', score: G.score, acc: Math.round(acc*1000)/10,
-    kpm: Math.round(G.hits / mins), combo: G.maxCombo, weapon: curW().name, clear, stage: G.stage + 1,
+    kpm: Math.round(G.hits / mins), combo: G.maxCombo, weapon: curW().name, clear, stage: G.stage + 1, lap: G.lap,
     date: new Date().toLocaleDateString('ja-JP'), id: Date.now() };
   const list = store.get('kotoba_scores_v1', []); list.push(rec); list.sort((a,b) => b.score - a.score);
   const top = list.slice(0, 10); store.set('kotoba_scores_v1', top);
   const rank = top.findIndex(r => r.id === rec.id);
-  $('resTitle').textContent = clear ? 'ぜんステージ クリア！' : `ゲームオーバー（ステージ ${G.stage + 1}）`;
+  $('resTitle').textContent = clear ? lapTag() + 'ぜんステージ クリア！' : `ゲームオーバー（${lapTag()}ステージ ${G.stage + 1}）`;
+  $('resNg').style.display = 'none';
+  if (clear) { // つぎの しゅうを ほぞん（ぶき・レベルは よいほうを のこす）
+    const sv = store.get(NG_KEY, null) || { lap:1, weapon:0, lv:1 };
+    const nx = { lap: Math.max(sv.lap, G.lap + 1), weapon: Math.max(sv.weapon, G.weapon), lv: Math.max(sv.lv, G.lv) };
+    store.set(NG_KEY, nx);
+    $('resNg').textContent = `⚔ タイトルから「つよくて ニューゲーム（${nx.lap}しゅうめ）」が あそべるよ！`; $('resNg').style.display = '';
+  }
   $('resScore').textContent = rec.score.toLocaleString();
   $('resRank').textContent = rank === 0 ? '🏆 じこベスト！' : rank > 0 ? `（${rank+1}位）` : '';
   $('resAcc').textContent = rec.acc + '%'; $('resKpm').textContent = rec.kpm;
@@ -2293,7 +2320,7 @@ function renderRank(){
   const list = store.get('kotoba_scores_v1', []), t = $('rankTbl');
   if (!list.length) { t.innerHTML = '<tr><td style="padding:24px">まだ きろくが ないよ。あそんでみよう！</td></tr>'; return; }
   t.innerHTML = '<tr><th>じゅんい</th><th>なまえ</th><th>スコア</th><th>せいかくさ</th><th>1分</th><th>コンボ</th><th>ぶき</th><th>ステージ</th><th>ひづけ</th></tr>' +
-    list.map((r,i) => `<tr class="${r.id===lastRecId?'me':''}"><td>${i+1}</td><td>${esc(r.name)}</td><td><b>${r.score.toLocaleString()}</b>${r.clear?' ★':''}</td><td>${r.acc}%</td><td>${r.kpm}</td><td>${r.combo}</td><td>${esc(r.weapon)}</td><td>${esc(r.stage || 1)}</td><td>${esc(r.date)}</td></tr>`).join('');
+    list.map((r,i) => `<tr class="${r.id===lastRecId?'me':''}"><td>${i+1}</td><td>${esc(r.name)}</td><td><b>${r.score.toLocaleString()}</b>${r.clear?' ★':''}</td><td>${r.acc}%</td><td>${r.kpm}</td><td>${r.combo}</td><td>${esc(r.weapon)}</td><td>${r.lap > 1 ? esc(r.lap) + 'しゅう ' : ''}${esc(r.stage || 1)}</td><td>${esc(r.date)}</td></tr>`).join('');
 }
 function renderBook(){
   const grid = $('bookGrid'); grid.innerHTML = '';
@@ -2313,7 +2340,9 @@ function renderBook(){
   });
 }
 
-$('bStart').onclick = startGame;
+$('bStart').onclick = () => startGame();
+$('bNg').onclick = () => startGame(true);
+updateNg();
 $('bRank').onclick = () => { Snd.init(); SFX.ui(); setRankTab('me'); show('ovRank'); };
 document.querySelectorAll('.tab').forEach(b => b.onclick = () => { SFX.ui(); setRankTab(b.dataset.tab); });
 $('bPub').onclick = () => { Snd.init(); publishScore(); };
@@ -2321,7 +2350,7 @@ $('bBook').onclick = () => { Snd.init(); SFX.ui(); renderBook(); show('ovBook');
 document.querySelectorAll('[data-back]').forEach(b => b.onclick = () => { SFX.ui(); show('ovTitle'); });
 $('bResume').onclick = resume;
 $('bQuit').onclick = toTitle;
-$('bAgain').onclick = startGame;
+$('bAgain').onclick = () => startGame(G && G.lap > 1 && store.get(NG_KEY, null) ? true : undefined);
 $('bToTitle').onclick = toTitle;
 $('volRange').value = Snd.vol;
 $('volRange').oninput = (e) => { Snd.init(); Snd.setVol(+e.target.value); };
@@ -2338,7 +2367,7 @@ function loop(now){
 requestAnimationFrame(loop);
 
 // 検品用
-window.__kotoba = { parseWord, feedKey, pickKind0, startStage, giveWeapon, WORDS, STAGES, get G(){ return G; }, get state(){ return state; } };
+window.__kotoba = { parseWord, feedKey, pickKind0, startStage, giveWeapon, startGame, endGame, spawnBoss, lapMul, WORDS, STAGES, get G(){ return G; }, get state(){ return state; } };
 </script>
 </body>
 </html>
