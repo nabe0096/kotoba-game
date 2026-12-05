@@ -36,6 +36,9 @@
   .btn:active{transform:translateY(4px);box-shadow:0 2px 0 #000}
   .btn.s{font-size:17px;padding:8px 18px;background:#fff}
   .row{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;align-items:center}
+  .fbk{font:inherit;font-weight:800;font-size:16px;padding:6px 14px;margin:4px;border:3px solid #000;border-radius:12px;background:#3a2a6b;color:#fff;cursor:pointer}
+  .fbk.on{background:var(--gold);color:var(--ink)}
+  #fbText{font:inherit;font-size:17px;width:100%;box-sizing:border-box;height:130px;padding:10px 12px;border:3px solid #000;border-radius:12px;resize:none}
   label.nm{font-size:16px;margin:12px 0 0;text-shadow:0 2px 0 #000}
   #name{font:inherit;font-size:18px;padding:6px 12px;border:3px solid #000;border-radius:10px;width:210px;text-align:center}
   .note{font-size:13px;margin-top:14px;line-height:1.8;background:rgba(0,0,0,.45);padding:8px 14px;border-radius:10px}
@@ -82,6 +85,7 @@
     <div class="row" style="margin-top:8px">
       <button class="btn s" id="bRank">ハイスコア</button>
       <button class="btn s" id="bBook">ぶきずかん</button>
+      <button class="btn s" id="bFb">📮 バグ・ようぼう</button>
     </div>
     <label class="nm">なまえ：<input id="name" maxlength="10" placeholder="ニックネーム"></label>
     <p class="note">日本語入力はオフにしてね（キーボードの「英数」キー）。<br>
@@ -93,6 +97,16 @@
     <div class="tabs"><button class="tab on" data-tab="me">この パソコン</button><button class="tab" data-tab="all">みんな（れきだい）</button><button class="tab" data-tab="week">みんな（こんしゅう）</button></div>
     <div class="tblwrap"><table id="rankTbl"></table></div>
     <div class="row" style="margin-top:14px"><button class="btn s" data-back>もどる</button></div>
+  </div></div>
+
+  <div class="ov" id="ovFb"><div class="panel">
+    <div class="big" style="font-size:32px">📮 バグ・ようぼう</div>
+    <p style="margin:0 0 8px;font-size:14px">おかしな ところや「こうしてほしい」を おしえてね。つくった人に とどくよ。</p>
+    <div class="row" id="fbKinds"><button class="fbk on" data-k="bug">🐛 バグ（おかしい）</button><button class="fbk" data-k="want">💡 ようぼう（こうしてほしい）</button><button class="fbk" data-k="other">💬 そのほか</button></div>
+    <textarea id="fbText" maxlength="400" placeholder="れい：ステージ3で 文字が かさなって よめなかった"></textarea>
+    <p style="margin:4px 0 0;font-size:13px;opacity:.85">ほんとうの なまえ・じゅうしょ・でんわばんごうは かかないでね。<span id="fbCount">0</span>/400</p>
+    <div class="row"><button class="btn" id="bFbSend">おくる</button><button class="btn s" data-back>もどる</button></div>
+    <div id="fbMsg" style="min-height:24px;font-weight:800"></div>
   </div></div>
 
   <div class="ov" id="ovBook"><div class="panel">
@@ -716,6 +730,8 @@ function toast(msg){ toastEl.textContent = msg; toastEl.style.display = 'block';
 
 window.addEventListener('keydown', (e) => {
   Snd.init();
+  if (e.target && e.target.id === 'fbText') return; // バグ・ようぼうを かいている あいだは ゲームの キーに しない
+  if ($('ovFb').classList.contains('show')) return;
   if (e.target && e.target.id === 'name') { if (e.key === 'Enter' && !e.isComposing) { e.target.blur(); startGame(); } return; }
   if (e.isComposing || e.key === 'Process' || e.keyCode === 229) {
     if (state === 'play' || state === 'special') toast('日本語入力が オンです。「英数」キーを おしてね');
@@ -2234,7 +2250,7 @@ function drawBanner(b){
    画面の切り替え・ハイスコア・ぶきずかん
    ========================================================= */
 const $ = id => document.getElementById(id);
-const OVS = ['ovTitle','ovRank','ovBook','ovPause','ovResult'];
+const OVS = ['ovTitle','ovRank','ovBook','ovPause','ovResult','ovFb'];
 function show(id){ for (const o of OVS) $(o).classList.toggle('show', o === id); }
 $('name').value = store.get('kotoba_name', '');
 $('name').addEventListener('change', () => store.set('kotoba_name', $('name').value.trim()));
@@ -2346,6 +2362,29 @@ updateNg();
 $('bRank').onclick = () => { Snd.init(); SFX.ui(); setRankTab('me'); show('ovRank'); };
 document.querySelectorAll('.tab').forEach(b => b.onclick = () => { SFX.ui(); setRankTab(b.dataset.tab); });
 $('bPub').onclick = () => { Snd.init(); publishScore(); };
+// バグ・ようぼう（2026-12-05）。とどいた物は 手元の feedback_notify.py が Discord に しらせる
+let fbKind = 'bug', fbBusy = false;
+document.querySelectorAll('.fbk').forEach(b => b.onclick = () => { SFX.ui(); fbKind = b.dataset.k; document.querySelectorAll('.fbk').forEach(x => x.classList.toggle('on', x === b)); });
+$('fbText').oninput = () => { $('fbCount').textContent = [...$('fbText').value].length; };
+$('bFb').onclick = () => { Snd.init(); SFX.ui(); $('fbMsg').textContent = ''; show('ovFb'); setTimeout(() => $('fbText').focus(), 50); };
+function fbDevice(){
+  const ua = navigator.userAgent;
+  const os = /iPhone/.test(ua) ? 'iPhone' : /iPad|Macintosh.*Mobile/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1) ? 'iPad' : /Android/.test(ua) ? 'Android' : /Windows/.test(ua) ? 'Windows' : /Mac/.test(ua) ? 'Mac' : /CrOS/.test(ua) ? 'Chromebook' : 'そのほか';
+  const br = /Twitter|TwitterAndroid/.test(ua) ? 'Xアプリ' : /Line\//.test(ua) ? 'LINE' : /Edg\//.test(ua) ? 'Edge' : /CriOS|Chrome\//.test(ua) ? 'Chrome' : /Firefox|FxiOS/.test(ua) ? 'Firefox' : /Safari/.test(ua) ? 'Safari' : 'そのほか';
+  return `${os}・${br}・${screen.width}x${screen.height}`;
+}
+$('bFbSend').onclick = async () => {
+  const text = $('fbText').value.trim();
+  if ([...text].length < 2) { $('fbMsg').textContent = 'なにか かいてね'; return; }
+  if (fbBusy) return; fbBusy = true; $('bFbSend').disabled = true; $('fbMsg').textContent = 'おくっています…';
+  try {
+    const r = await fetch(RANK_API + '/feedback', { method:'POST', headers:{ 'Content-Type':'application/json' }, body: JSON.stringify({ kind:fbKind, text, device:fbDevice() }) });
+    const j = await r.json();
+    if (j.ok) { SFX.chest(); $('fbText').value = ''; $('fbCount').textContent = '0'; $('fbMsg').textContent = 'とどいたよ！ ありがとう！'; }
+    else $('fbMsg').textContent = j.msg || 'おくれませんでした';
+  } catch (e) { $('fbMsg').textContent = 'つながりませんでした。あとで もういちど'; }
+  fbBusy = false; $('bFbSend').disabled = false;
+};
 $('bBook').onclick = () => { Snd.init(); SFX.ui(); renderBook(); show('ovBook'); };
 document.querySelectorAll('[data-back]').forEach(b => b.onclick = () => { SFX.ui(); show('ovTitle'); });
 $('bResume').onclick = resume;
